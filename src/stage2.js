@@ -200,6 +200,20 @@ function heal(g, amount, y, color = '#7dffb0') {
 }
 
 // 敵のターンを耐えきったとき（必殺技のターンもふくむ）
+// 見切りボーナス：敵のターンをノーダメージでよけきったらスコア（必殺技は別で +3000）
+// 重力・盾は少し難しいので多め
+const DODGE_BONUS = { normal: 1000, gravity: 1500, shield: 1500 }
+
+function perfectDodgeBonus(g) {
+  const bt = g.battle
+  if (bt.hp !== bt.turnStartHp) return
+  const bonus = DODGE_BONUS[bt.mode] ?? 1000
+  addScore(g, bonus)
+  const shown = Math.round(bonus * scoreRate(g))
+  bt.text = `攻撃を 完全に 見切った！ ボーナス +${shown}\n` + bt.text
+  popup(g, W / 2, 400, `見切り！ +${shown}`, '#fff3a0')
+}
+
 function afterEnemyTurn(g) {
   const bt = g.battle
   const noDamage = bt.hp === bt.turnStartHp
@@ -730,6 +744,7 @@ function updateEnemyTurn(g, dt, keys) {
       bt.turn += 1
       addScore(g, 500)
       goMenu(bt)
+      perfectDodgeBonus(g)
       afterEnemyTurn(g)
     }
   }
@@ -929,6 +944,7 @@ function updateShieldTurn(g, dt) {
     bt.turn += 1
     addScore(g, 500)
     goMenu(bt)
+    perfectDodgeBonus(g)
     afterEnemyTurn(g)
   }
   return null
