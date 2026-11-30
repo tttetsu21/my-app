@@ -43,7 +43,7 @@ import {
   nextScoreTitle,
 } from './titles.js'
 import { startBattle, updateBattle, drawBattle, battleKey, battlePointer } from './stage2.js'
-import { REWARDS, REWARD_TIERS, rollRewards, NO_PERKS, perkSummary } from './rewards.js'
+import { REWARDS, REWARD_TIERS, rollRewards, NO_PERKS, perkSummary, rewardRank, nextRank } from './rewards.js'
 
 // ===== ステージ1の設定 =====
 const PHASES = ['スパイラル', 'リング＆狙い撃ち', 'カーブ旋風', '花火', '二重スパイラル']
@@ -65,6 +65,27 @@ function loadBest(diff, stage) {
     return 0
   }
 }
+// ノーダメージでクリアした「ステージ-難易度」の記録（例：'1-normal'）
+const PERFECT_KEY = 'kanadoo-perfect'
+function loadPerfects() {
+  try {
+    const list = JSON.parse(localStorage.getItem(PERFECT_KEY) ?? '[]')
+    return new Set(Array.isArray(list) ? list : [])
+  } catch {
+    return new Set()
+  }
+}
+function savePerfect(stage, diff) {
+  const set = loadPerfects()
+  set.add(`${stage}-${diff.key}`)
+  try {
+    localStorage.setItem(PERFECT_KEY, JSON.stringify([...set]))
+  } catch {
+    /* 保存できなくてもゲームは続ける */
+  }
+  return set
+}
+
 function saveBest(diff, stage, score) {
   try {
     localStorage.setItem(bestKey(diff, stage), String(score))
@@ -442,7 +463,16 @@ function update(g, dt, keys) {
     g.bullets = []
     // タイムボーナスの基準時間はボスの体力に比例（ノーマル180秒・ハード240秒）
     const par = (180 * b.maxHp) / DIFFICULTIES.normal.hp
-    addScore(g, g.lives * 5000 + Math.max(0, Math.floor(par - g.time)) * 100)
+    // 残った残機は1機5000点に換算
+    const lifePts = g.lives * 5000
+    const timePts = Math.max(0, Math.floor(par - g.time)) * 100
+    addScore(g, lifePts)
+    addScore(g, timePts)
+    g.clearBonus = {
+      lives: g.lives,
+      life: Math.round(lifePts * g.diff.score),
+      time: Math.round(timePts * g.diff.score),
+    }
     return 'clear'
   }
   return null
@@ -623,6 +653,7 @@ export default function App() {
   const [stage, setStageState] = useState(1)
   const [result, setResult] = useState(null)
   const [titles, setTitles] = useState(() => loadTitles()) // 獲得した称号
+  const [perfects, setPerfects] = useState(() => loadPerfects()) // ノーダメージでクリアしたステージ
   const [skinKey, setSkinKey] = useState(() => loadSkin()) // 選んでいるスキン
 
   const chooseSkin = (key) => {
@@ -682,7 +713,7 @@ export default function App() {
     const key = res.rewardChoices[i]
     if (!key) return
     const s = { items: { ...res.items }, equips: { ...res.equips }, perks: { ...res.perks } }
-    const msg = REWARDS[key].apply(s)
+    const msg = REWARDS[key].apply(s, res.rewardRank)
     const next = { ...res, ...s, reward: key, rewardMsg: msg }
     resultRef.current = next
     setResult(next)
@@ -712,6 +743,11 @@ export default function App() {
           if (newBest) saveBest(g.diff, g.stage, g.score)
           const newTitles = checkTitles(g, end)
           if (newTitles.length) setTitles(loadTitles())
+          // ノーダメージクリア：ステージ1は残機が減らない、ステージ2はHPが一度も減らない
+          const perfect =
+            end === 'clear' && (g.stage === 1 ? g.lives === g.diff.lives : g.battle.minHp >= g.battle.maxHp)
+          const newPerfect = perfect && !loadPerfects().has(`${g.stage}-${g.diff.key}`)
+          if (newPerfect) setPerfects(savePerfect(g.stage, g.diff))
           const res = {
             newTitles,
             stage: g.stage,
@@ -725,10 +761,14 @@ export default function App() {
             startEquips: { ...(g.startEquips ?? NO_EQUIPS) },
             perks: { ...(g.perks ?? NO_PERKS) },
             startPerks: { ...(g.startPerks ?? NO_PERKS) },
+            perfect,
+            newPerfect,
+            clearBonus: g.stage === 1 && end === 'clear' ? g.clearBonus : null,
           }
-          // ステージ1クリア：報酬の三択
+          // ステージ1クリア：報酬の三択（スコアが高いほど良い報酬が出やすい）
           if (g.stage === 1 && end === 'clear') {
-            res.rewardChoices = rollRewards(res)
+            res.rewardRank = rewardRank(g.score)
+            res.rewardChoices = rollRewards(res, res.rewardRank)
             res.reward = null
           }
           resultRef.current = res
@@ -859,7 +899,15 @@ export default function App() {
                   className={`stage-btn${stage === s.stage ? ' selected' : ''}`}
                   onClick={() => setStage(s.stage)}
                 >
-                  {s.label}
+                  <span>
+                    {s.label}
+                    {Object.keys(DIFFICULTIES).some((k) => perfects.has(`${s.stage}-${k}`)) && (
+                      <span className="perfect-mark" title="ノーダメージでクリアした">
+                        {' '}
+                        👑
+                      </span>
+                    )}
+                  </span>
                   <span className="best">{s.sub}</span>
                 </button>
               ))}
@@ -889,7 +937,10 @@ export default function App() {
                   onMouseEnter={() => setDiff(d)}
                 >
                   {d.label}
-                  <span className="best">BEST {loadBest(d, stage)}</span>
+                  <span className="best">
+                    BEST {loadBest(d, stage)}
+                    {perfects.has(`${stage}-${d.key}`) && ' 👑'}
+                  </span>
                 </button>
               ))}
             </div>
@@ -959,6 +1010,17 @@ export default function App() {
               {result.time.toFixed(1)} 秒 ／ BEST {result.best}
               {result.newBest && ' 🎉 新記録！'}
             </p>
+            {result.clearBonus && (
+              <p className="bonus">
+                残機ボーナス ♥×{result.clearBonus.lives} ＝ +{result.clearBonus.life.toLocaleString()}
+                {result.clearBonus.time > 0 && ` ／ タイムボーナス +${result.clearBonus.time.toLocaleString()}`}
+              </p>
+            )}
+            {result.perfect && (
+              <p className="perfect-badge">
+                👑 ノーダメージクリア！{result.newPerfect && <span className="new"> NEW</span>}
+              </p>
+            )}
 
             {result.newTitles.length > 0 && (
               <div className="new-titles">
@@ -1004,6 +1066,16 @@ export default function App() {
             {stage1Clear && result.rewardChoices?.length > 0 && (
               <div className="rewards">
                 <strong>🎁 クリア報酬を 1つ 選ぼう</strong>
+                <p className="reward-rank">
+                  報酬ランク{' '}
+                  <span style={{ color: result.rewardRank.color }}>{result.rewardRank.label}</span>
+                  {(() => {
+                    const nx = nextRank(result.score)
+                    return nx
+                      ? `（スコア ${nx.min.toLocaleString()} で ${nx.label}。高いほど良い報酬が出やすい）`
+                      : '（最高ランク！ スーパーレアが必ず1つ出る）'
+                  })()}
+                </p>
                 {result.rewardChoices.map((key, i) => {
                   const r = REWARDS[key]
                   const tier = REWARD_TIERS[r.tier]

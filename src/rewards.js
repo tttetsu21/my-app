@@ -68,11 +68,11 @@ function rareEquip(slot) {
     desc: `★3以上の${SLOT_NAMES[slot]}をランダムで1つ入手`,
     tier: 3,
     can: (s) => rareCandidates(s, slot).length > 0,
-    apply: (s) => {
-      // レジェンドは4回に1回（エピックが候補にないときは必ずレジェンド）
+    apply: (s, rank = RANKS[0]) => {
+      // レジェンドの出やすさは報酬ランクで変わる（エピックが候補にないときは必ずレジェンド）
       const list = rareCandidates(s, slot)
       const legend = list.find((e) => e.rarity === 'legend')
-      const e = legend && (list.length === 1 || Math.random() < 0.25) ? legend : list.find((x) => x.rarity === 'epic')
+      const e = legend && (list.length === 1 || Math.random() < rank.legend) ? legend : list.find((x) => x.rarity === 'epic')
       s.equips[slot] = e.key
       return `${'★'.repeat(equipStars(e.key))} ${e.name} を 手に入れた！`
     },
@@ -131,21 +131,51 @@ export const REWARDS = {
   regen: perk('regen', 3, '癒やしの風', '敵のターンを たえるたび HP +3', 2, '敵のターンを たえるたび HPが 3 回復する！'),
 }
 
-// 出せる報酬の中から、格の重みで3つ（重複なし）選ぶ
-export function rollRewards(s, n = 3) {
+// ===== 報酬ランク =====
+// ステージ1のスコアが高いほどランクが上がり、格の高い報酬が出やすくなる
+// weights: 格1〜3の出やすさ / legend: 伝説の武器庫・防具庫で★4が出る確率 / sure: 格3を必ず1つ入れる
+export const RANKS = [
+  { label: 'C', min: 0, color: '#c9c9e6', weights: { 1: 3, 2: 2, 3: 1 }, legend: 0.2 },
+  { label: 'B', min: 15000, color: '#7dffb0', weights: { 1: 2, 2: 2, 3: 1.5 }, legend: 0.3 },
+  { label: 'A', min: 30000, color: '#5cb8ff', weights: { 1: 1, 2: 2, 3: 2.5 }, legend: 0.45 },
+  { label: 'S', min: 45000, color: '#ffd84d', weights: { 1: 0.5, 2: 1.5, 3: 3 }, legend: 0.6, sure: true },
+]
+
+export function rewardRank(score) {
+  return [...RANKS].reverse().find((r) => score >= r.min)
+}
+
+// 次のランクまでの点数（最高ランクなら null）
+export function nextRank(score) {
+  return RANKS.find((r) => r.min > score) ?? null
+}
+
+// 出せる報酬の中から、ランクに応じた格の重みで3つ（重複なし）選ぶ
+export function rollRewards(s, rank = RANKS[0], n = 3) {
   const pool = Object.keys(REWARDS).filter((k) => REWARDS[k].can(s))
+  const w = (k) => rank.weights[REWARDS[k].tier]
   const out = []
+  // ランクSは、格3（スーパーレア）を必ず1つ入れる
+  if (rank.sure) {
+    const top = pool.filter((k) => REWARDS[k].tier === 3)
+    if (top.length) {
+      const k = top[Math.floor(Math.random() * top.length)]
+      out.push(k)
+      pool.splice(pool.indexOf(k), 1)
+    }
+  }
   while (out.length < n && pool.length) {
-    const total = pool.reduce((sum, k) => sum + REWARD_TIERS[REWARDS[k].tier].weight, 0)
+    const total = pool.reduce((sum, k) => sum + w(k), 0)
     let r = Math.random() * total
     let i = 0
     for (; i < pool.length - 1; i++) {
-      r -= REWARD_TIERS[REWARDS[pool[i]].tier].weight
+      r -= w(pool[i])
       if (r < 0) break
     }
     out.push(pool.splice(i, 1)[0])
   }
-  return out
+  // 並び順はランダムに
+  return out.sort(() => Math.random() - 0.5)
 }
 
 export const NO_PERKS = {}

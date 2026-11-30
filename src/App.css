@@ -451,3 +451,38 @@
   font-size: 13px;
   color: #c9c9e6;
 }
+
+/* ステージ1クリア：残機ボーナス */
+.overlay .bonus {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #ff8fb8;
+}
+
+/* ノーダメージクリアのマーク */
+.overlay .perfect-badge {
+  margin: 2px 0;
+  padding: 4px 14px;
+  font-weight: 700;
+  color: #ffd84d;
+  border: 2px solid #ffd84d;
+  border-radius: 999px;
+  box-shadow: 0 0 12px rgba(255, 216, 77, 0.4);
+}
+
+.overlay .perfect-badge .new {
+  color: #ff6b6b;
+}
+
+/* 報酬ランク */
+.overlay .reward-rank {
+  margin: 0 0 2px;
+  font-size: 12px;
+  color: #c9c9e6;
+}
+
+.overlay .reward-rank span {
+  font-size: 18px;
+  font-weight: 800;
+}
