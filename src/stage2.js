@@ -194,8 +194,11 @@ export function battleKey(g, key) {
     else if (confirm) chooseCommand(g, bt.sel)
   } else if (bt.state === 'item') {
     const keys = Object.keys(ITEMS)
-    if (key === 'ArrowUp') bt.itemSel = (bt.itemSel + keys.length - 1) % keys.length
-    else if (key === 'ArrowDown') bt.itemSel = (bt.itemSel + 1) % keys.length
+    // 2列にならんでいる：←→で横、↑↓で縦に動く
+    if (key === 'ArrowLeft') bt.itemSel = (bt.itemSel + keys.length - 1) % keys.length
+    else if (key === 'ArrowRight') bt.itemSel = (bt.itemSel + 1) % keys.length
+    else if (key === 'ArrowUp') bt.itemSel = (bt.itemSel + keys.length - 2) % keys.length
+    else if (key === 'ArrowDown') bt.itemSel = (bt.itemSel + 2) % keys.length
     else if (confirm) eatItem(g, keys[bt.itemSel])
     else if (cancel) goMenu(bt)
   } else if (bt.state === 'attack') {
@@ -260,7 +263,7 @@ function chooseCommand(g, i) {
     return
   }
   // アイテム
-  if (Object.values(g.items).every((n) => n === 0)) {
+  if (Object.values(g.items).every((n) => !n)) {
     bt.text = 'アイテムを 持っていない…\n（ステージ1で ボスが 落とすことがある）'
     return
   }
@@ -271,16 +274,20 @@ function chooseCommand(g, i) {
 
 function eatItem(g, key) {
   const bt = g.battle
-  if (g.items[key] <= 0) return
+  if (!(g.items[key] > 0)) return
   const item = ITEMS[key]
   g.items[key] -= 1
   bt.itemsUsed += 1
   const before = bt.hp
   bt.hp = Math.min(bt.maxHp, bt.hp + item.heal)
   const healed = bt.hp - before
-  burst(g, W / 2, 485, '#7dffb0', 20)
-  const text =
-    bt.hp === bt.maxHp ? `${item.name}を 食べた！\nHPが 満タンに なった！` : `${item.name}を 食べた！\nHPが ${healed} 回復した。`
+  burst(g, W / 2, 485, item.crit ? '#fff3a0' : '#7dffb0', 20)
+  let text =
+    bt.hp === bt.maxHp ? `${item.name}を ${item.verb}！\nHPが 満タンに なった！` : `${item.name}を ${item.verb}！\nHPが ${healed} 回復した。`
+  if (item.crit) {
+    bt.critNext = true
+    text = `${item.name}を ${item.verb}！ HPが ${healed} 回復。\n次の攻撃が 必ず クリティカルに なる！`
+  }
   showMessage(bt, text, 'enemy')
 }
 
@@ -288,8 +295,9 @@ function eatItem(g, key) {
 function strike(g) {
   const bt = g.battle
   const dist = Math.abs(bt.gauge - 0.5) * 2 // 0 = ど真ん中, 1 = 端
-  const critical = dist < 0.06
-  if (critical) bt.crits += 1
+  if (dist < 0.06) bt.crits += 1 // 称号の記録はジュースなしのクリティカルだけ
+  const critical = dist < 0.06 || bt.critNext
+  bt.critNext = false
   const max = lv(g, 22, 20, 18) + bt.atk
   const dmg = Math.max(1, Math.round(max * (critical ? 1.25 : 1 - dist * 0.85)))
   const boss = bt.boss
@@ -321,13 +329,16 @@ function startEnemyTurn(g) {
   bt.turnStartHp = bt.hp
   if (bt.mode === 'special') popup(g, W / 2, DODGE_BOX.y - 10, '必殺「拍手喝采」！', '#ff8fb8')
   bt.gdir = 'down'
+  bt.handDir = 'down' // たたきつけ：ボスの手が指している向き
+  bt.slamWarn = 0
+  bt.handT = 1
   bt.slamming = false
   bt.jumpBuffer = 0
   bt.colorSide = Math.random() < 0.5 ? -1 : 1 // 色つきの柱はすべて同じ側から来る（青とオレンジが同時に重ならない）
   bt.vy = 0
   bt.tapJump = false
   bt.jumpHeld = true // 決定キーを押しっぱなしでいきなり跳ばないように
-  if (bt.pattern === 'slam') popup(g, W / 2, DODGE_BOX.y - 10, '重力が暴れる！ 打ちつけられたら反対へ跳べ', GRAVITY_COLOR)
+  if (bt.pattern === 'slam') popup(g, W / 2, DODGE_BOX.y - 10, 'ボスの手が指した壁に 打ちつけられる！', GRAVITY_COLOR)
   else if (bt.gravity) popup(g, W / 2, DODGE_BOX.y - 10, '重力！ ↑でジャンプ', GRAVITY_COLOR)
   if (bt.pattern === 'colors') popup(g, W / 2, DODGE_BOX.y - 10, '青は止まれ！ オレンジは動け！', ORANGE)
   if (bt.pattern === 'platforms') popup(g, W / 2, DODGE_BOX.y - 30, '床に落ちたら大ダメージ！ 台を乗り継げ', GRAVITY_COLOR)
@@ -411,14 +422,22 @@ function spawnPatterns(g, dt) {
         }
       }
     } else if (name === 'slam') {
-      // 重力の向きが変わって壁に打ちつけられ、その壁からトゲが出る → すぐ反対へジャンプ
-      if (cd('slam', lv(g, 2.2, 1.8, 1.5))) {
+      // ボスが手で壁を指す → 少しして、その壁へ重力ごと打ちつけられ、壁からトゲが出る → すぐ反対へジャンプ
+      bt.handT += dt
+      if (bt.slamWarn > 0) {
+        bt.slamWarn -= dt
+        if (bt.slamWarn <= 0) {
+          bt.gdir = bt.handDir
+          bt.vy = SLAM_V
+          bt.slamming = true
+          bt.jumpBuffer = 0
+          bt.shortHop = false
+        }
+      } else if (cd('slam', lv(g, 1.6, 1.35, 1.15))) {
         const dirs = Object.keys(GDIRS).filter((d) => d !== bt.gdir)
-        bt.gdir = dirs[Math.floor(Math.random() * dirs.length)]
-        bt.vy = SLAM_V
-        bt.slamming = true
-        bt.jumpBuffer = 0
-        bt.shortHop = false
+        bt.handDir = dirs[Math.floor(Math.random() * dirs.length)]
+        bt.slamWarn = lv(g, 0.6, 0.45, 0.35) // 手で指してから打ちつけるまでの時間
+        bt.handT = 0
       }
     } else if (name === 'aim') {
       // 枠の外の四方八方から自機を狙ってくる
@@ -1017,7 +1036,8 @@ function slamImpact(g) {
 
 // ===== 描画 =====
 function itemRow(i) {
-  return { x: MENU_BOX.x + 10, y: MENU_BOX.y + 16 + i * 60, w: MENU_BOX.w - 20, h: 52 }
+  const w = (MENU_BOX.w - 30) / 2
+  return { x: MENU_BOX.x + 10 + (i % 2) * (w + 10), y: MENU_BOX.y + 10 + Math.floor(i / 2) * 72, w, h: 66 }
 }
 
 // 1文字ずつ詰めて、枠の幅で折り返す（\n でも改行）
@@ -1062,6 +1082,7 @@ export function drawBattle(ctx, g, screen) {
       ctx.fill()
     }
     ctx.restore()
+    if (bt.state === 'enemy' && bt.pattern === 'slam') drawSlamHand(ctx, bt, x, y)
   }
 
   // ボスのHP
@@ -1129,6 +1150,15 @@ export function drawBattle(ctx, g, screen) {
       else if (d.y < 0) ctx.fillRect(box.x + 2, box.y + 1, box.w - 4, 3)
       else if (d.x < 0) ctx.fillRect(box.x + 1, box.y + 2, 3, box.h - 4)
       else ctx.fillRect(box.x + box.w - 4, box.y + 2, 3, box.h - 4)
+      // たたきつけの予告：手が指した壁を赤く点滅させる
+      if (bt.pattern === 'slam' && bt.slamWarn > 0 && Math.sin(boss.t * 40) > -0.3) {
+        const n = GDIRS[bt.handDir]
+        ctx.fillStyle = '#ff5c5c'
+        if (n.y > 0) ctx.fillRect(box.x + 2, box.y + box.h - 7, box.w - 4, 6)
+        else if (n.y < 0) ctx.fillRect(box.x + 2, box.y + 1, box.w - 4, 6)
+        else if (n.x < 0) ctx.fillRect(box.x + 1, box.y + 2, 6, box.h - 4)
+        else ctx.fillRect(box.x + box.w - 7, box.y + 2, 6, box.h - 4)
+      }
     }
     if (screen === 'playing') drawShip(ctx, g.player, { scale: 0.8, skin: g.skin, aura: bt.gravity ? GRAVITY_COLOR : undefined })
   }
@@ -1173,7 +1203,7 @@ export function drawBattle(ctx, g, screen) {
         ? '矢印キー・WASD・タップで 盾を向けろ（黄色は反対側に回り込む）'
         : bt.gravity
           ? bt.pattern === 'slam'
-            ? '打ちつけられた壁の 反対向きの矢印キー（Space・タップ）で ジャンプ！'
+            ? '手が指した壁に 打ちつけられる！ 反対向きのキー（Space・タップ）で ジャンプ'
             : bt.pattern === 'platforms'
               ? '台から台へ ジャンプで乗り継げ！ 床に落ちると大ダメージ'
               : '重力状態！ ←→で移動 ／ ↑・W・Space・タップで ジャンプ'
@@ -1188,6 +1218,38 @@ export function drawBattle(ctx, g, screen) {
   ctx.fillText(hints[bt.state] ?? 'Enter・Z・タップで 次へ', W / 2, 600)
 
   drawParticles(ctx, g)
+}
+
+// たたきつけ攻撃：ボスの手が、次に打ちつける壁の向きを指す（指すときに勢いよく伸びる）
+function drawSlamHand(ctx, bt, bx, by) {
+  const d = GDIRS[bt.handDir]
+  const k = Math.min(1, bt.handT / 0.12)
+  const dist = (d.x ? 70 : 52) + 26 * k
+  const hx = bx + d.x * dist
+  const hy = by + d.y * dist
+  const ang = Math.atan2(d.y, d.x)
+  const size = HAND_SIZE * 1.3
+  ctx.save()
+  ctx.translate(hx, hy)
+  if (bt.slamWarn > 0) {
+    ctx.shadowColor = '#ff5c5c'
+    ctx.shadowBlur = 16
+  }
+  ctx.rotate(ang)
+  if (ready(handImg)) ctx.drawImage(handImg, -size / 2, -size / 2, size, size)
+  ctx.restore()
+  // 指している向きの矢印
+  ctx.save()
+  ctx.translate(hx + d.x * (size / 2 + 8), hy + d.y * (size / 2 + 8))
+  ctx.rotate(ang)
+  ctx.fillStyle = bt.slamWarn > 0 ? '#ff5c5c' : GRAVITY_COLOR
+  ctx.beginPath()
+  ctx.moveTo(10, 0)
+  ctx.lineTo(-4, -8)
+  ctx.lineTo(-4, 8)
+  ctx.closePath()
+  ctx.fill()
+  ctx.restore()
 }
 
 function drawBullet(ctx, e) {
@@ -1234,21 +1296,21 @@ function drawItemList(ctx, g) {
   const bt = g.battle
   Object.values(ITEMS).forEach((item, i) => {
     const row = itemRow(i)
-    const count = g.items[item.key]
+    const count = g.items[item.key] ?? 0
     const selected = bt.itemSel === i
     if (selected) {
       ctx.fillStyle = 'rgba(255,213,107,0.15)'
       ctx.fillRect(row.x, row.y, row.w, row.h)
     }
     ctx.globalAlpha = count > 0 ? 1 : 0.35
-    drawItemIcon(ctx, item.key, row.x + 26, row.y + 26, 26)
+    drawItemIcon(ctx, item.key, row.x + 22, row.y + 30, 24)
     ctx.textAlign = 'left'
     ctx.fillStyle = selected ? '#ffd56b' : '#ffffff'
-    ctx.font = 'bold 18px system-ui, sans-serif'
-    ctx.fillText(`${item.name}  ×${count}`, row.x + 52, row.y + 24)
-    ctx.font = '13px system-ui, sans-serif'
+    ctx.font = 'bold 16px system-ui, sans-serif'
+    ctx.fillText(`${item.name} ×${count}`, row.x + 42, row.y + 27)
+    ctx.font = '12px system-ui, sans-serif'
     ctx.fillStyle = '#c9c9e6'
-    ctx.fillText(item.desc, row.x + 52, row.y + 44)
+    ctx.fillText(item.desc, row.x + 42, row.y + 49)
     ctx.globalAlpha = 1
   })
 }

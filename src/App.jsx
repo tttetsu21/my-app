@@ -11,6 +11,7 @@ import {
   DIFFICULTIES,
   ITEMS,
   ITEM_MAX,
+  NO_ITEMS,
   lv,
   addScore,
   burst,
@@ -67,7 +68,7 @@ function createGame(diff = DIFFICULTIES.normal) {
   return {
     diff,
     stage: 1,
-    items: { onigiri: 0, cake: 0 }, // 持っているアイテムの数（ステージ2で使う）
+    items: { ...NO_ITEMS }, // 持っているアイテムの数（ステージ2で使う）
     equips: { ...NO_EQUIPS }, // 装備中の武器・防具（ステージ2で効果がある）
     skin: SKINS[loadSkin()], // 着せ替え
     stats: { gotEquip: false, gotLegend: false }, // 称号のための記録
@@ -117,7 +118,7 @@ function bossAttack(g, dt) {
       const hy = b.y + 40
       const aim = Math.atan2(g.player.y - hy, g.player.x - hx) + side * 0.12
       // homing: 追尾する残り秒数（ずっと追尾すると避けられないので時間制限つき）
-      fire(g, hx, hy, aim, 330, 14, '#fff6e0', { hand: side, rot: 0, spin: side * 12, homing: lv(g, 0.7, 1.3, 1.3) })
+      fire(g, hx, hy, aim, 330, 14, '#fff6e0', { hand: side, rot: 0, spin: side * 12, homing: lv(g, 0.4, 0.7, 0.9) })
     }
   }
 
@@ -222,7 +223,16 @@ function aimedWay(g, n, spread, speed, r, color) {
 
 // ===== アイテムのドロップ =====
 function dropItem(g, x, y) {
-  const key = Math.random() < ITEMS.cake.chance ? 'cake' : 'onigiri'
+  // chance の割合でアイテムの種類を抽選
+  let r = Math.random()
+  let key = 'onigiri'
+  for (const item of Object.values(ITEMS)) {
+    if (r < item.chance) {
+      key = item.key
+      break
+    }
+    r -= item.chance
+  }
   // 少し跳ね上がってから、ゆらゆら落ちてくる
   g.drops.push({ kind: 'item', key, x, y, vy: -120, t: 0 })
 }
@@ -266,8 +276,8 @@ function updateDrops(g, dt) {
         continue
       }
       const item = ITEMS[d.key]
-      if (g.items[d.key] < ITEM_MAX) {
-        g.items[d.key] += 1
+      if ((g.items[d.key] ?? 0) < ITEM_MAX) {
+        g.items[d.key] = (g.items[d.key] ?? 0) + 1
         popup(g, d.x, d.y - 16, `${item.name} GET!`, '#fff3a0')
       } else {
         addScore(g, 1000)
@@ -317,8 +327,8 @@ function update(g, dt, keys) {
       b.hp -= 1
       b.flash = 0.05
       addScore(g, 10)
-      // 一定の確率でアイテムや装備を落とす（画面上には同時に2個まで）
-      if (g.drops.length < 2) {
+      // 一定の確率でアイテムや装備を落とす（画面上には同時に3個まで）
+      if (g.drops.length < 3) {
         if (Math.random() < g.diff.dropRate) dropItem(g, b.x, b.y + 30)
         else if (Math.random() < g.diff.equipRate) dropEquip(g, b.x, b.y + 30)
       }
@@ -366,12 +376,12 @@ function update(g, dt, keys) {
       e.curve *= Math.exp(-0.6 * dt)
     }
     if (e.homing > 0) {
-      // 追尾：自機の方向へ少しずつ向きを変える（1秒に最大3.2ラジアン）
+      // 追尾：自機の方向へ少しずつ向きを変える（1秒に最大2ラジアン）
       e.homing -= dt
       const cur = Math.atan2(e.vy, e.vx)
       let diff = Math.atan2(p.y - e.y, p.x - e.x) - cur
       diff = Math.atan2(Math.sin(diff), Math.cos(diff))
-      const turn = Math.max(-3.2 * dt, Math.min(3.2 * dt, diff))
+      const turn = Math.max(-2 * dt, Math.min(2 * dt, diff))
       const sp = Math.hypot(e.vx, e.vy)
       e.vx = Math.cos(cur + turn) * sp
       e.vy = Math.sin(cur + turn) * sp
@@ -543,8 +553,8 @@ function drawItemCounts(ctx, g, x, y) {
   for (const key of Object.keys(ITEMS)) {
     drawItemIcon(ctx, key, x + 8, y - 5, 14)
     ctx.fillStyle = '#ffffff'
-    ctx.fillText(`×${g.items[key]}`, x + 18, y)
-    x += 56
+    ctx.fillText(`×${g.items[key] ?? 0}`, x + 18, y)
+    x += 50
   }
 }
 
@@ -560,7 +570,6 @@ const STAGES = [
   { stage: 2, label: 'STAGE 2', sub: 'ターン制バトル' },
 ]
 
-const NO_ITEMS = { onigiri: 0, cake: 0 }
 
 // スキンの見本（小さなキャンバスに描く。虹色などは動かす）
 function SkinPreview({ skin, locked }) {

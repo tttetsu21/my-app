@@ -33,8 +33,8 @@ export const DIFFICULTIES = {
     lives: 5,
     speed: 0.85,
     score: 0.5,
-    dropRate: 0.006,
-    equipRate: 0.004,
+    dropRate: 0.011,
+    equipRate: 0.005,
     soulHp: 40,
     boss2Hp: 240,
     color: '#7dffb0',
@@ -44,11 +44,11 @@ export const DIFFICULTIES = {
     key: 'normal',
     label: 'NORMAL',
     hp: 900,
-    lives: 3,
+    lives: 5,
     speed: 1,
     score: 1,
-    dropRate: 0.004,
-    equipRate: 0.003,
+    dropRate: 0.008,
+    equipRate: 0.004,
     soulHp: 30,
     boss2Hp: 300,
     color: '#7fd8ff',
@@ -61,8 +61,8 @@ export const DIFFICULTIES = {
     lives: 3,
     speed: 1.15,
     score: 1.5,
-    dropRate: 0.003,
-    equipRate: 0.0025,
+    dropRate: 0.006,
+    equipRate: 0.0033,
     soulHp: 30,
     boss2Hp: 390,
     color: '#ff6b6b',
@@ -76,11 +76,16 @@ export function lv(g, easy, normal, hard) {
 }
 
 // ===== アイテム =====
-// heal: 回復量（Infinity で全回復）/ chance: ドロップしたときにこのアイテムになる割合
+// heal: 回復量（Infinity で全回復）/ chance: ドロップしたときにこのアイテムになる割合（合計1）
+// crit: 使うと次の攻撃が必ずクリティカルになる / verb: 使ったときのメッセージ
 export const ITEMS = {
-  onigiri: { key: 'onigiri', name: 'おにぎり', heal: 12, chance: 0.8, desc: 'HPを12回復' },
-  cake: { key: 'cake', name: 'ケーキ', heal: Infinity, chance: 0.2, desc: 'HPを全回復' },
+  onigiri: { key: 'onigiri', name: 'おにぎり', heal: 12, chance: 0.5, desc: 'HPを12回復', verb: '食べた' },
+  dango: { key: 'dango', name: 'だんご', heal: 20, chance: 0.25, desc: 'HPを20回復', verb: '食べた' },
+  juice: { key: 'juice', name: 'ジュース', heal: 5, crit: true, chance: 0.13, desc: '次の攻撃がクリティカル', verb: '飲んだ' },
+  cake: { key: 'cake', name: 'ケーキ', heal: Infinity, chance: 0.12, desc: 'HPを全回復', verb: '食べた' },
 }
+// アイテムを1つも持っていない状態
+export const NO_ITEMS = Object.fromEntries(Object.keys(ITEMS).map((k) => [k, 0]))
 export const ITEM_MAX = 9 // 1種類あたりの最大所持数
 
 // ===== 装備 =====
@@ -323,6 +328,45 @@ export function drawItemIcon(ctx, key, x, y, size) {
     ctx.fill()
     ctx.fillStyle = '#1f3d2b'
     ctx.fillRect(-s * 0.4, s * 0.25, s * 0.8, s * 0.75)
+  } else if (key === 'dango') {
+    // 串にささった三色だんご
+    ctx.strokeStyle = '#c8a26b'
+    ctx.lineWidth = Math.max(1.5, s * 0.15)
+    ctx.beginPath()
+    ctx.moveTo(-s, s)
+    ctx.lineTo(s * 0.8, -s * 0.8)
+    ctx.stroke()
+    const cols = ['#7fd17f', '#ffffff', '#ff9ec4']
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = cols[i]
+      ctx.beginPath()
+      ctx.arc(-s * 0.45 + i * s * 0.45, s * 0.45 - i * s * 0.45, s * 0.36, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  } else if (key === 'juice') {
+    // ストローつきのジュース
+    ctx.strokeStyle = '#ffffff'
+    ctx.lineWidth = Math.max(1.5, s * 0.12)
+    ctx.beginPath()
+    ctx.moveTo(s * 0.15, -s * 0.5)
+    ctx.lineTo(s * 0.45, -s)
+    ctx.stroke()
+    ctx.fillStyle = '#ffffff'
+    ctx.beginPath()
+    ctx.moveTo(-s * 0.65, -s * 0.55)
+    ctx.lineTo(s * 0.65, -s * 0.55)
+    ctx.lineTo(s * 0.5, s)
+    ctx.lineTo(-s * 0.5, s)
+    ctx.closePath()
+    ctx.fill()
+    ctx.fillStyle = '#ffa53d'
+    ctx.beginPath()
+    ctx.moveTo(-s * 0.58, -s * 0.25)
+    ctx.lineTo(s * 0.58, -s * 0.25)
+    ctx.lineTo(s * 0.45, s * 0.88)
+    ctx.lineTo(-s * 0.45, s * 0.88)
+    ctx.closePath()
+    ctx.fill()
   } else {
     // ショートケーキ
     ctx.fillStyle = '#fff3e0'
