@@ -10,6 +10,7 @@ import {
   ITEMS,
   lv,
   addScore,
+  scoreRate,
   burst,
   popup,
   updateAmbient,
@@ -719,7 +720,7 @@ function updateEnemyTurn(g, dt, keys) {
       if (perfect) bt.specialPerfect = true // 称号「見切りの達人」用
       goMenu(bt)
       bt.text = perfect
-        ? `「拍手喝采」を 完全に 見切った！\nボーナス +${Math.round(3000 * g.diff.score)}`
+        ? `「拍手喝采」を 完全に 見切った！\nボーナス +${Math.round(3000 * scoreRate(g))}`
         : bt.specialCount === 1
           ? `${BOSS_NAME} の 先制攻撃「拍手喝采」！\n…毎回 同じ動き。おぼえれば よけられる？`
           : `${BOSS_NAME} が ふたたび「拍手喝采」を はなった！`

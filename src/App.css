@@ -566,3 +566,9 @@
   line-height: 1.2;
   color: #ff8fb8;
 }
+
+/* スキンのスコア倍率 */
+.overlay .skin-rate {
+  font-size: 9px;
+  color: #fff3a0;
+}

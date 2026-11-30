@@ -154,8 +154,16 @@ export function equipEffect(key) {
 }
 
 // スコア加算（難易度の倍率をかける）
+// スキンのレア度（★）が高いほどスコアが上がりやすい
+export const SKIN_SCORE = { 0: 1, 1: 1.05, 2: 1.1, 3: 1.2, 4: 1.3 }
+
+// スコアの倍率（難易度 × スキン）
+export function scoreRate(g) {
+  return g.diff.score * (SKIN_SCORE[g.skin?.tier ?? 0] ?? 1)
+}
+
 export function addScore(g, points) {
-  g.score += Math.round(points * g.diff.score)
+  g.score += Math.round(points * scoreRate(g))
 }
 
 export function burst(g, x, y, color, count) {
@@ -251,16 +259,19 @@ export const SKINS = {
   gold: { key: 'gold', name: 'ゴールド', tier: 3, shape: 'wing', color: '#ffd84d', color2: '#fff3a0', glow: true, trail: true },
   diamond: { key: 'diamond', name: 'ダイヤモンド', tier: 4, shape: 'gem', color: '#bff6ff', color2: '#ffffff', glow: true, trail: true },
   // 隠しキャラクター（隠しコマンドで解放。secret.js を参照）。img は画像、size は高さ
+  // fx1：ステージ1で効く特殊効果 / fx1Text：その説明
+  //   homing：ショットが追いかける / magnet：アイテム吸いよせ / phaseGuard：ノーダメでフェーズ突破すると無敵（秒）
+  //   bomb：ボムの数（ボムも落ちてくる）/ shields：左右のシールド / graze：弾をこの回数かすめると残機+1
   // fx：ステージ2で効く特殊効果 / fxText：その説明
   //   dodgeHeal：敵の攻撃をノーダメージでよけきるとHP回復 / hp・atk：基礎HP・攻撃力アップ
   //   poison：攻撃するたびに毒（1つにつき毎ターンこのダメージ。重ねがけできる）
   //   extraTurn：前の敵ターンをノーダメージでよけきると、自分の行動がもう1回
-  usagiCyan: { key: 'usagiCyan', name: '水色まつおかうさぎ', tier: 1, secret: true, img: 'usagiCyan', size: 34, color: '#7ff6ff', fx: { dodgeHeal: 2 }, fxText: '攻撃を よけきると HP+2' },
-  usagiGreen: { key: 'usagiGreen', name: '緑まつおかうさぎ', tier: 1, secret: true, img: 'usagiGreen', size: 34, color: '#8fffc4', fx: { dodgeHeal: 5 }, fxText: '攻撃を よけきると HP+5' },
-  usagiPink: { key: 'usagiPink', name: 'まつおかうさぎ', tier: 2, secret: true, img: 'usagiPink', size: 34, color: '#ffd6f0', fx: { hp: 10, atk: 5 }, fxText: '基礎HP+10・こうげき+5' },
-  usagiPurple: { key: 'usagiPurple', name: 'まつおか毒うさぎ', tier: 2, secret: true, img: 'usagiPurple', size: 34, color: '#a86bff', fx: { poison: 2 }, fxText: '攻撃するたび 毒（毎ターン2ダメージ・重ねがけ可）' },
-  usagiGold: { key: 'usagiGold', name: '金まつおかうさぎ', tier: 3, secret: true, img: 'usagiGold', size: 36, color: '#ffd84d', glow: true, trail: true, fx: { extraTurn: true }, fxText: 'ノーダメージで よけきると 次は2回行動' },
-  usagiMacho: { key: 'usagiMacho', name: 'むきおかうさぎ', tier: 4, secret: true, img: 'usagiMacho', size: 44, color: '#ffc8ec', color2: '#ffffff', glow: true, trail: true, fx: { atk: 15 }, fxText: 'こうげき+15' },
+  usagiCyan: { key: 'usagiCyan', name: '水色まつおかうさぎ', tier: 1, secret: true, img: 'usagiCyan', size: 34, color: '#7ff6ff', fx: { dodgeHeal: 2 }, fxText: '攻撃を よけきると HP+2', fx1: { homing: true }, fx1Text: 'ショットが ボスを追いかける' },
+  usagiGreen: { key: 'usagiGreen', name: '緑まつおかうさぎ', tier: 1, secret: true, img: 'usagiGreen', size: 34, color: '#8fffc4', fx: { dodgeHeal: 5 }, fxText: '攻撃を よけきると HP+5', fx1: { magnet: true }, fx1Text: 'アイテムを 吸いよせる（範囲UP）' },
+  usagiPink: { key: 'usagiPink', name: 'まつおかうさぎ', tier: 2, secret: true, img: 'usagiPink', size: 34, color: '#ffd6f0', fx: { hp: 10, atk: 5 }, fxText: '基礎HP+10・こうげき+5', fx1: { phaseGuard: 3 }, fx1Text: 'ノーダメで フェーズ突破 → 3秒無敵' },
+  usagiPurple: { key: 'usagiPurple', name: 'まつおか毒うさぎ', tier: 2, secret: true, img: 'usagiPurple', size: 34, color: '#a86bff', fx: { poison: 2 }, fxText: '攻撃するたび 毒（毎ターン2ダメージ・重ねがけ可）', fx1: { bomb: 2 }, fx1Text: 'ボム2個＋ボムが落ちてくる（Xで使う）' },
+  usagiGold: { key: 'usagiGold', name: '金まつおかうさぎ', tier: 3, secret: true, img: 'usagiGold', size: 36, color: '#ffd84d', glow: true, trail: true, fx: { extraTurn: true }, fxText: 'ノーダメージで よけきると 次は2回行動', fx1: { shields: true }, fx1Text: '体の左右に 弾を防ぐシールド' },
+  usagiMacho: { key: 'usagiMacho', name: 'むきおかうさぎ', tier: 4, secret: true, img: 'usagiMacho', size: 44, color: '#ffc8ec', color2: '#ffffff', glow: true, trail: true, fx: { atk: 15 }, fxText: 'こうげき+15', fx1: { graze: 100 }, fx1Text: '弾を100回 かすめるたび 残機+1' },
 }
 
 // スキンの今の色（虹色は時間で変わる）

@@ -83,7 +83,7 @@ export const TITLES = [
     tier: 3,
     skin: 'aurora',
     cond: 'ノーマル以上でステージ1をノーミスでクリアする',
-    check: (g, end) => g.stage === 1 && end === 'clear' && !g.easy && g.lives === g.diff.lives,
+    check: (g, end) => g.stage === 1 && end === 'clear' && !g.easy && !g.stats.missed,
   },
   {
     key: 'barehand',
@@ -116,7 +116,7 @@ export const TITLES = [
     tier: 4,
     skin: 'rainbow',
     cond: 'ハードでステージ1をノーミスでクリアする',
-    check: (g, end) => g.stage === 1 && end === 'clear' && g.hard && g.lives === g.diff.lives,
+    check: (g, end) => g.stage === 1 && end === 'clear' && g.hard && !g.stats.missed,
   },
   {
     key: 'unbreakable',

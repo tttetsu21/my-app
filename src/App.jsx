@@ -14,6 +14,8 @@ import {
   NO_ITEMS,
   lv,
   addScore,
+  scoreRate,
+  SKIN_SCORE,
   burst,
   popup,
   updateAmbient,
@@ -104,7 +106,7 @@ function createGame(diff = DIFFICULTIES.normal) {
     perks: {}, // ステージ1クリア報酬の特殊効果（ステージ2で効く）
     equips: { ...NO_EQUIPS }, // 装備中の武器・防具（ステージ2で効果がある）
     skin: SKINS[loadSkin()], // 着せ替え
-    stats: { gotEquip: false, gotLegend: false }, // 称号のための記録
+    stats: { gotEquip: false, gotLegend: false, missed: false }, // 称号のための記録（missed：被弾した）
     drops: [], // 画面上に落ちているアイテム・装備
     popups: [],
     easy: diff.key === 'easy',
@@ -289,23 +291,35 @@ function pickEquip(g, d) {
     burst(g, d.x, d.y, color, 10 + stars * 10)
   } else {
     addScore(g, 300 * stars)
-    popup(g, d.x, d.y - 16, `${e.name} +${Math.round(300 * stars * g.diff.score)}`, color)
+    popup(g, d.x, d.y - 16, `${e.name} +${Math.round(300 * stars * scoreRate(g))}`, color)
     burst(g, d.x, d.y, color, 10)
   }
 }
 
 function updateDrops(g, dt) {
   const p = g.player
+  const magnet = g.skin?.fx1?.magnet // 緑まつおかうさぎ：アイテムを吸いよせる
   for (const d of g.drops) {
     d.t += dt
     d.vy = Math.min(90, d.vy + 220 * dt)
     d.y += d.vy * dt
     d.x = Math.max(16, Math.min(W - 16, d.x + Math.sin(d.t * 3) * 40 * dt))
+    const dist = Math.hypot(d.x - p.x, d.y - p.y)
+    if (magnet && dist < MAGNET_R && dist > 1) {
+      d.x += ((p.x - d.x) / dist) * 260 * dt
+      d.y += ((p.y - d.y) / dist) * 260 * dt
+    }
     // 自機に触れたら拾う（弾の当たり判定より広め）
-    if (Math.hypot(d.x - p.x, d.y - p.y) < 24) {
+    if (dist < (magnet ? 44 : 24)) {
       d.dead = true
       if (d.kind === 'equip') {
         pickEquip(g, d)
+        continue
+      }
+      if (d.kind === 'bomb') {
+        g.bombs = Math.min(BOMB_MAX, g.bombs + 1)
+        popup(g, d.x, d.y - 16, 'BOMB +1', '#ff9a3c')
+        burst(g, d.x, d.y, '#ff9a3c', 12)
         continue
       }
       const item = ITEMS[d.key]
@@ -322,8 +336,36 @@ function updateDrops(g, dt) {
   g.drops = g.drops.filter((d) => !d.dead && d.y < H + 20)
 }
 
+// ===== 隠しスキンのステージ1効果 =====
+const MAGNET_R = 130 // 緑：吸いよせる範囲
+const BOMB_MAX = 5
+const BOMB_DROP = 0.003 // 毒：ボスに弾を当てたときボムが落ちる確率
+const SHIELD_OFF = 17 // 金：シールドの位置（自機の左右）
+const SHIELD_R = 8
+const GRAZE_R = 18 // むきおか：かすったと数えるきょり（当たり判定の外側）
+const BOMB_RECT = { x: 12, y: 50, w: 130, h: 22 } // ボム表示（タップで使える）
+
+// ボム：画面の弾をすべて消し、ボスにダメージ。少しのあいだ無敵
+function useBomb(g) {
+  if (!(g.bombs > 0)) return
+  g.bombs -= 1
+  for (const e of g.bullets) {
+    addScore(g, 10)
+    if (Math.random() < 0.4) burst(g, e.x, e.y, e.color, 2)
+  }
+  g.bullets = []
+  const b = g.boss
+  b.hp -= 30
+  b.flash = 0.3
+  g.player.invuln = Math.max(g.player.invuln, 2)
+  g.bombFlash = 0.5
+  burst(g, g.player.x, g.player.y, '#ff9a3c', 60)
+  popup(g, g.player.x, g.player.y - 24, 'BOMB!', '#ff9a3c')
+}
+
 // ===== 1フレーム分の更新。終了時は 'over' か 'clear' を返す =====
 function update(g, dt, keys) {
+  const fx1 = g.skin?.fx1 ?? {}
   g.time += dt
   updateAmbient(g, dt)
 
@@ -350,11 +392,21 @@ function update(g, dt, keys) {
   g.shotCd -= dt
   if (g.shotCd <= 0) {
     g.shotCd = 0.07
-    g.shots.push({ x: p.x - 6, y: p.y - 10 }, { x: p.x + 6, y: p.y - 10 })
+    g.shots.push({ x: p.x - 6, y: p.y - 10, vx: 0, vy: -700 }, { x: p.x + 6, y: p.y - 10, vx: 0, vy: -700 })
   }
   const b = g.boss
   for (const s of g.shots) {
-    s.y -= 700 * dt
+    if (fx1.homing && b.hp > 0) {
+      // 水色まつおかうさぎ：ショットがボスの方へ曲がる（1秒に最大7ラジアン）
+      const cur = Math.atan2(s.vy, s.vx)
+      let diff = Math.atan2(b.y - s.y, b.x - s.x) - cur
+      diff = Math.atan2(Math.sin(diff), Math.cos(diff))
+      const a = cur + Math.max(-7 * dt, Math.min(7 * dt, diff))
+      s.vx = Math.cos(a) * 700
+      s.vy = Math.sin(a) * 700
+    }
+    s.x += s.vx * dt
+    s.y += s.vy * dt
     if (Math.hypot(s.x - b.x, s.y - b.y) < b.r + 4) {
       s.dead = true
       b.hp -= 1
@@ -364,10 +416,18 @@ function update(g, dt, keys) {
       if (g.drops.length < 3) {
         if (Math.random() < g.diff.dropRate) dropItem(g, b.x, b.y + 30)
         else if (Math.random() < g.diff.equipRate) dropEquip(g, b.x, b.y + 30)
+        else if (fx1.bomb && Math.random() < BOMB_DROP) g.drops.push({ kind: 'bomb', x: b.x, y: b.y + 30, vy: -120, t: 0 })
       }
     }
   }
-  g.shots = g.shots.filter((s) => !s.dead && s.y > -20)
+  g.shots = g.shots.filter((s) => !s.dead && s.y > -20 && s.y < H + 20 && s.x > -20 && s.x < W + 20)
+
+  // まつおか毒うさぎ：X キー（またはボム表示のタップ）でボム
+  const bombKey = keys.has('x')
+  if ((bombKey && !g.bombHeld) || g.bombReq) useBomb(g)
+  g.bombHeld = bombKey
+  g.bombReq = false
+  g.bombFlash = Math.max(0, (g.bombFlash ?? 0) - dt)
 
   updateDrops(g, dt)
 
@@ -381,6 +441,13 @@ function update(g, dt, keys) {
   g.banner = Math.max(0, g.banner - dt)
   const phase = phaseOf(b)
   if (phase !== b.phase && b.hp > 0) {
+    // まつおかうさぎ：このフェーズをノーダメージで突破したら、しばらく無敵
+    if (fx1.phaseGuard && !g.phaseHit) {
+      p.invuln = Math.max(p.invuln, fx1.phaseGuard)
+      popup(g, p.x, p.y - 24, `ノーダメ突破！ ${fx1.phaseGuard}秒無敵`, '#ffd6f0')
+      burst(g, p.x, p.y, '#ffd6f0', 30)
+    }
+    g.phaseHit = false
     b.phase = phase
     for (const e of g.bullets) {
       addScore(g, 10)
@@ -444,11 +511,42 @@ function update(g, dt, keys) {
     .filter((e) => !e.dead && e.x > -20 && e.x < W + 20 && e.y > -20 && e.y < H + 20)
     .concat(spawned)
 
+  // 金まつおかうさぎ：左右のシールドに当たった弾は消える
+  if (fx1.shields) {
+    for (const e of g.bullets) {
+      for (const side of [-1, 1]) {
+        if (!e.dead && Math.hypot(e.x - (p.x + side * SHIELD_OFF), e.y - p.y) < e.r + SHIELD_R) {
+          e.dead = true
+          addScore(g, 5)
+          burst(g, e.x, e.y, '#ffd84d', 4)
+        }
+      }
+    }
+    g.bullets = g.bullets.filter((e) => !e.dead)
+  }
+
+  // むきおかうさぎ：弾を近くでかすめた回数を数え、一定回数ごとに残機+1
+  if (fx1.graze) {
+    for (const e of g.bullets) {
+      if (!e.grazed && Math.hypot(e.x - p.x, e.y - p.y) < e.r + p.r + GRAZE_R) {
+        e.grazed = true
+        g.graze = (g.graze ?? 0) + 1
+        if (g.graze % fx1.graze === 0) {
+          g.lives += 1
+          popup(g, p.x, p.y - 24, '1UP!', '#ffc8ec')
+          burst(g, p.x, p.y, '#ffc8ec', 30)
+        }
+      }
+    }
+  }
+
   // 被弾判定
   if (p.invuln === 0) {
     for (const e of g.bullets) {
       if (Math.hypot(e.x - p.x, e.y - p.y) < e.r + p.r) {
         g.lives -= 1
+        g.stats.missed = true
+        g.phaseHit = true
         burst(g, p.x, p.y, '#ffffff', 40)
         g.bullets = []
         if (g.lives <= 0) return 'over'
@@ -471,8 +569,8 @@ function update(g, dt, keys) {
     addScore(g, timePts)
     g.clearBonus = {
       lives: g.lives,
-      life: Math.round(lifePts * g.diff.score),
-      time: Math.round(timePts * g.diff.score),
+      life: Math.round(lifePts * scoreRate(g)),
+      time: Math.round(timePts * scoreRate(g)),
     }
     return 'clear'
   }
@@ -505,7 +603,16 @@ function draw(ctx, g, screen) {
 
   // 自機ショット
   ctx.fillStyle = '#9ef0ff'
-  for (const s of g.shots) ctx.fillRect(s.x - 1.5, s.y - 8, 3, 12)
+  for (const s of g.shots) {
+    if (s.vx) {
+      // ホーミング中のショットは進む向きに傾ける
+      ctx.save()
+      ctx.translate(s.x, s.y)
+      ctx.rotate(Math.atan2(s.vy, s.vx) + Math.PI / 2)
+      ctx.fillRect(-1.5, -8, 3, 12)
+      ctx.restore()
+    } else ctx.fillRect(s.x - 1.5, s.y - 8, 3, 12)
+  }
 
   // 落ちているアイテム・装備（光る輪で目立たせる。装備はレア度の色、レアなほど輪が大きい）
   for (const d of g.drops) {
@@ -520,18 +627,38 @@ function draw(ctx, g, screen) {
         ctx.stroke()
       }
     } else {
-      ctx.strokeStyle = '#fff3a0'
+      ctx.strokeStyle = d.kind === 'bomb' ? '#ff9a3c' : '#fff3a0'
       ctx.beginPath()
       ctx.arc(d.x, d.y, 15, 0, Math.PI * 2)
       ctx.stroke()
     }
     ctx.globalAlpha = 1
     if (d.kind === 'equip') drawEquipIcon(ctx, d.key, d.x, d.y, 20)
+    else if (d.kind === 'bomb') drawBombIcon(ctx, d.x, d.y, 9)
     else drawItemIcon(ctx, d.key, d.x, d.y, 18)
   }
 
   // 自機
-  if (screen === 'playing') drawShip(ctx, g.player, { skin: g.skin })
+  if (screen === 'playing') {
+    drawShip(ctx, g.player, { skin: g.skin })
+    if (g.skin?.fx1?.shields) {
+      // 金まつおかうさぎの左右のシールド
+      const p = g.player
+      ctx.save()
+      ctx.shadowColor = '#ffd84d'
+      ctx.shadowBlur = 8
+      ctx.strokeStyle = '#ffd84d'
+      ctx.fillStyle = 'rgba(255,216,77,0.35)'
+      ctx.lineWidth = 2
+      for (const side of [-1, 1]) {
+        ctx.beginPath()
+        ctx.ellipse(p.x + side * SHIELD_OFF, p.y, 4, SHIELD_R + 2, 0, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.stroke()
+      }
+      ctx.restore()
+    }
+  }
 
   // 敵弾
   for (const e of g.bullets) {
@@ -558,6 +685,12 @@ function draw(ctx, g, screen) {
   // パーティクル・浮かぶ文字
   drawParticles(ctx, g)
 
+  // ボムの光
+  if (g.bombFlash > 0) {
+    ctx.fillStyle = `rgba(255,170,90,${g.bombFlash * 0.6})`
+    ctx.fillRect(0, 0, W, H)
+  }
+
   // HUD
   if (screen !== 'title') {
     ctx.fillStyle = 'rgba(255,255,255,0.15)'
@@ -569,6 +702,16 @@ function draw(ctx, g, screen) {
     ctx.font = '14px system-ui, sans-serif'
     ctx.textAlign = 'left'
     ctx.fillText(`SCORE ${g.score}`, 20, 42)
+    const fx1 = g.skin?.fx1 ?? {}
+    if (fx1.bomb) {
+      ctx.fillStyle = '#ff9a3c'
+      ctx.fillText(`BOMB ${'●'.repeat(g.bombs ?? 0) || '-'}（X）`, BOMB_RECT.x + 8, BOMB_RECT.y + 16)
+    }
+    if (fx1.graze) {
+      ctx.fillStyle = '#ffc8ec'
+      ctx.fillText(`かすり ${(g.graze ?? 0) % fx1.graze}/${fx1.graze}`, 20, fx1.bomb ? 84 : 62)
+    }
+    ctx.fillStyle = '#ffffff'
     ctx.textAlign = 'right'
     ctx.fillText(`${'♥'.repeat(Math.max(0, g.lives))}  ${g.time.toFixed(1)}s`, W - 20, 42)
     ctx.textAlign = 'center'
@@ -586,6 +729,24 @@ function draw(ctx, g, screen) {
       ctx.globalAlpha = 1
     }
   }
+}
+
+// ボムのアイコン
+function drawBombIcon(ctx, x, y, r) {
+  ctx.fillStyle = '#2a2a3a'
+  ctx.beginPath()
+  ctx.arc(x, y + 2, r, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.strokeStyle = '#c8a26b'
+  ctx.lineWidth = 2
+  ctx.beginPath()
+  ctx.moveTo(x + r * 0.5, y - r * 0.5)
+  ctx.quadraticCurveTo(x + r, y - r * 1.4, x + r * 1.3, y - r * 1.1)
+  ctx.stroke()
+  ctx.fillStyle = '#ffdd55'
+  ctx.beginPath()
+  ctx.arc(x + r * 1.3, y - r * 1.1, 2.5, 0, Math.PI * 2)
+  ctx.fill()
 }
 
 // 左下に持っているアイテムの数を表示
@@ -696,7 +857,13 @@ export default function App() {
       if (gameRef.current) gameRef.current.skin = SKINS[hit.skin]
       cmdBufRef.current = []
       const sk = SKINS[hit.skin]
-      setCmd({ keys: [], msg: `🐰 隠しキャラクター「${sk.name}」になった！` + (sk.fxText ? `（ステージ2：${sk.fxText}）` : '') })
+      setCmd({
+        keys: [],
+        msg:
+          `🐰 隠しキャラクター「${sk.name}」になった！` +
+          (sk.fx1Text ? `（ステージ1：${sk.fx1Text}` : '') +
+          (sk.fxText ? ` ／ ステージ2：${sk.fxText}）` : sk.fx1Text ? '）' : ''),
+      })
       return
     }
     cmdBufRef.current = buf
@@ -725,6 +892,7 @@ export default function App() {
     g.items = { ...items }
     g.equips = { ...equips }
     g.perks = { ...perks }
+    g.bombs = g.skin?.fx1?.bomb ?? 0 // まつおか毒うさぎ：ボム
     if (st === 2) startBattle(g)
     gameRef.current = g
     keysRef.current.clear()
@@ -784,7 +952,7 @@ export default function App() {
           if (newTitles.length) setTitles(loadTitles())
           // ノーダメージクリア：ステージ1は残機が減らない、ステージ2はHPが一度も減らない
           const perfect =
-            end === 'clear' && (g.stage === 1 ? g.lives === g.diff.lives : g.battle.minHp >= g.battle.maxHp)
+            end === 'clear' && (g.stage === 1 ? !g.stats.missed : g.battle.minHp >= g.battle.maxHp)
           const newPerfect = perfect && !loadPerfects().has(`${g.stage}-${g.diff.key}`)
           if (newPerfect) setPerfects(savePerfect(g.stage, g.diff))
           const res = {
@@ -891,12 +1059,19 @@ export default function App() {
   const onPointerDown = (e) => {
     if (screenRef.current !== 'playing') return
     const g = gameRef.current
+    const rect = e.currentTarget.getBoundingClientRect()
+    const x = ((e.clientX - rect.left) * W) / rect.width
+    const y = ((e.clientY - rect.top) * H) / rect.height
     if (g.stage === 2) {
       // コマンド選択などのタップ。相手のターン中だけはドラッグで移動する
-      const rect = e.currentTarget.getBoundingClientRect()
-      const x = ((e.clientX - rect.left) * W) / rect.width
-      const y = ((e.clientY - rect.top) * H) / rect.height
       if (battlePointer(g, x, y)) return
+    } else if (g.bombs > 0) {
+      // ステージ1：ボム表示をタップするとボム
+      const r = BOMB_RECT
+      if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) {
+        g.bombReq = true
+        return
+      }
     }
     e.currentTarget.setPointerCapture(e.pointerId)
     dragRef.current = { x: e.clientX, y: e.clientY }
@@ -1061,7 +1236,9 @@ export default function App() {
                       {unlocked ? skin.name : '？？？'}
                     </span>
                     <span className="skin-stars">{skin.secret ? '隠し' : skin.tier ? '★'.repeat(skin.tier) : 'はじめから'}</span>
-                    {unlocked && skin.fxText && <span className="skin-fx">{skin.fxText}</span>}
+                    <span className="skin-rate">スコア×{SKIN_SCORE[skin.tier ?? 0]}</span>
+                    {unlocked && skin.fx1Text && <span className="skin-fx">ST1：{skin.fx1Text}</span>}
+                    {unlocked && skin.fxText && <span className="skin-fx">ST2：{skin.fxText}</span>}
                   </button>
                 )
               })}
