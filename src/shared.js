@@ -271,7 +271,7 @@ export const SKINS = {
   usagiPink: { key: 'usagiPink', name: 'まつおかうさぎ', tier: 2, secret: true, img: 'usagiPink', size: 34, color: '#ffd6f0', fx: { hp: 10, atk: 5 }, fxText: '基礎HP+10・こうげき+5', fx1: { phaseGuard: 3 }, fx1Text: 'ノーダメで フェーズ突破 → 3秒無敵' },
   usagiPurple: { key: 'usagiPurple', name: 'まつおか毒うさぎ', tier: 2, secret: true, img: 'usagiPurple', size: 34, color: '#a86bff', fx: { poison: 4 }, fxText: '攻撃するたび 毒（毎ターン4ダメージ・重ねがけ可）', fx1: { bomb: 2 }, fx1Text: 'ボム2個＋ボムが落ちてくる（Xで使う）' },
   usagiGold: { key: 'usagiGold', name: '金まつおかうさぎ', tier: 3, secret: true, img: 'usagiGold', size: 36, color: '#ffd84d', glow: true, trail: true, fx: { extraTurn: true }, fxText: 'ノーダメージで よけきると 次は2回行動', fx1: { shields: true }, fx1Text: '体の左右に 弾を防ぐシールド' },
-  usagiMacho: { key: 'usagiMacho', name: 'むきおかうさぎ', tier: 4, secret: true, img: 'usagiMacho', size: 44, color: '#ffc8ec', color2: '#ffffff', glow: true, trail: true, fx: { atk: 20, damageCut: 0.5 }, fxText: 'こうげき+20・被ダメージ50%カット', fx1: { graze: 100, damageCut: 0.5 }, fx1Text: '弾を100回 かすめるたび 残機+1・被弾しても 残機は半分だけ減る' },
+  usagiMacho: { key: 'usagiMacho', name: 'むきおかうさぎ', tier: 4, secret: true, img: 'usagiMacho', size: 44, color: '#ffc8ec', color2: '#ffffff', glow: true, trail: true, fx: { atk: 20, damageCut: 0.5 }, fxText: 'こうげき+20・被ダメージ50%カット', fx1: { graze: 80, damageCut: 0.5 }, fx1Text: '弾を80回 かすめるたび 残機+1・被弾しても 残機は半分だけ減る' },
 }
 
 // スキンの今の色（虹色は時間で変わる）
