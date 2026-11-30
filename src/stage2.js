@@ -188,6 +188,12 @@ function showMessage(bt, text, next, time = 1.8) {
   bt.timer = time
 }
 
+// 受けるダメージ（防御を引いたあと、むきおかうさぎは50%カット。最低1）
+function takenDamage(bt, raw) {
+  const dmg = Math.max(1, raw - bt.guard)
+  return Math.max(1, Math.ceil(dmg * (1 - (bt.fx.damageCut ?? 0))))
+}
+
 const POISON_TURNS = 3 // 毒が続くターン数
 const POISON_COLOR = '#b86bff'
 
@@ -710,7 +716,7 @@ function updateEnemyTurn(g, dt, keys) {
       if (e.cmode === 'blue' && !moving) continue // 青：止まっていればセーフ
       if (e.cmode === 'orange' && moving) continue // オレンジ：動いていればセーフ
       if (Math.hypot(e.x - p.x, e.y - p.y) < e.r + p.r) {
-        const dmg = Math.max(1, (e.heavy ? lv(g, 6, 8, 10) : lv(g, 3, 4, 5)) - bt.guard)
+        const dmg = takenDamage(bt, e.heavy ? lv(g, 6, 8, 10) : lv(g, 3, 4, 5))
         bt.hp = Math.max(0, bt.hp - dmg)
         p.invuln = 1
         burst(g, p.x, p.y, '#ffffff', 16)
@@ -930,7 +936,7 @@ function updateShieldTurn(g, dt) {
       burst(g, e.x, e.y, SHIELD_COLOR, 10)
       addScore(g, 50)
     } else if (p.invuln === 0) {
-      const dmg = Math.max(1, lv(g, 3, 4, 5) - bt.guard)
+      const dmg = takenDamage(bt, lv(g, 3, 4, 5))
       bt.hp = Math.max(0, bt.hp - dmg)
       p.invuln = 0.5 // 次の矢にも反応できるよう短め
       burst(g, cx, cy, '#ffffff', 16)

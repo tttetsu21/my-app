@@ -544,12 +544,13 @@ function update(g, dt, keys) {
   if (p.invuln === 0) {
     for (const e of g.bullets) {
       if (Math.hypot(e.x - p.x, e.y - p.y) < e.r + p.r) {
-        g.lives -= 1
+        // むきおかうさぎ：被弾しても残機は半分だけ減る
+        g.lives -= 1 - (fx1.damageCut ?? 0)
         g.stats.missed = true
         g.phaseHit = true
         burst(g, p.x, p.y, '#ffffff', 40)
         g.bullets = []
-        if (g.lives <= 0) return 'over'
+        if (g.lives <= 0.001) return 'over'
         p.invuln = 2
         break
       }
@@ -713,7 +714,7 @@ function draw(ctx, g, screen) {
     }
     ctx.fillStyle = '#ffffff'
     ctx.textAlign = 'right'
-    ctx.fillText(`${'♥'.repeat(Math.max(0, g.lives))}  ${g.time.toFixed(1)}s`, W - 20, 42)
+    ctx.fillText(`${'♥'.repeat(Math.max(0, Math.floor(g.lives + 0.001)))}${g.lives % 1 >= 0.25 ? '♡' : ''}  ${g.time.toFixed(1)}s`, W - 20, 42)
     ctx.textAlign = 'center'
     ctx.fillStyle = lv(g, '#9dffc4', '#c9c9e6', '#ff8a8a')
     ctx.fillText(`${g.diff.label}  PHASE ${b.phase + 1}/${PHASES.length}`, W / 2, 42)
