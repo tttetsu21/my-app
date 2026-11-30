@@ -251,12 +251,16 @@ export const SKINS = {
   gold: { key: 'gold', name: 'ゴールド', tier: 3, shape: 'wing', color: '#ffd84d', color2: '#fff3a0', glow: true, trail: true },
   diamond: { key: 'diamond', name: 'ダイヤモンド', tier: 4, shape: 'gem', color: '#bff6ff', color2: '#ffffff', glow: true, trail: true },
   // 隠しキャラクター（隠しコマンドで解放。secret.js を参照）。img は画像、size は高さ
-  usagiCyan: { key: 'usagiCyan', name: '水色まつおかうさぎ', tier: 1, secret: true, img: 'usagiCyan', size: 34, color: '#7ff6ff' },
-  usagiGreen: { key: 'usagiGreen', name: '緑まつおかうさぎ', tier: 1, secret: true, img: 'usagiGreen', size: 34, color: '#8fffc4' },
-  usagiPink: { key: 'usagiPink', name: 'まつおかうさぎ', tier: 2, secret: true, img: 'usagiPink', size: 34, color: '#ffd6f0' },
-  usagiPurple: { key: 'usagiPurple', name: 'まつおか毒うさぎ', tier: 2, secret: true, img: 'usagiPurple', size: 34, color: '#a86bff' },
-  usagiGold: { key: 'usagiGold', name: '金まつおかうさぎ', tier: 3, secret: true, img: 'usagiGold', size: 36, color: '#ffd84d', glow: true, trail: true },
-  usagiMacho: { key: 'usagiMacho', name: 'むきおかうさぎ', tier: 4, secret: true, img: 'usagiMacho', size: 44, color: '#ffc8ec', color2: '#ffffff', glow: true, trail: true },
+  // fx：ステージ2で効く特殊効果 / fxText：その説明
+  //   dodgeHeal：敵の攻撃をノーダメージでよけきるとHP回復 / hp・atk：基礎HP・攻撃力アップ
+  //   poison：攻撃するたびに毒（1つにつき毎ターンこのダメージ。重ねがけできる）
+  //   extraTurn：前の敵ターンをノーダメージでよけきると、自分の行動がもう1回
+  usagiCyan: { key: 'usagiCyan', name: '水色まつおかうさぎ', tier: 1, secret: true, img: 'usagiCyan', size: 34, color: '#7ff6ff', fx: { dodgeHeal: 2 }, fxText: '攻撃を よけきると HP+2' },
+  usagiGreen: { key: 'usagiGreen', name: '緑まつおかうさぎ', tier: 1, secret: true, img: 'usagiGreen', size: 34, color: '#8fffc4', fx: { dodgeHeal: 5 }, fxText: '攻撃を よけきると HP+5' },
+  usagiPink: { key: 'usagiPink', name: 'まつおかうさぎ', tier: 2, secret: true, img: 'usagiPink', size: 34, color: '#ffd6f0', fx: { hp: 10, atk: 5 }, fxText: '基礎HP+10・こうげき+5' },
+  usagiPurple: { key: 'usagiPurple', name: 'まつおか毒うさぎ', tier: 2, secret: true, img: 'usagiPurple', size: 34, color: '#a86bff', fx: { poison: 2 }, fxText: '攻撃するたび 毒（毎ターン2ダメージ・重ねがけ可）' },
+  usagiGold: { key: 'usagiGold', name: '金まつおかうさぎ', tier: 3, secret: true, img: 'usagiGold', size: 36, color: '#ffd84d', glow: true, trail: true, fx: { extraTurn: true }, fxText: 'ノーダメージで よけきると 次は2回行動' },
+  usagiMacho: { key: 'usagiMacho', name: 'むきおかうさぎ', tier: 4, secret: true, img: 'usagiMacho', size: 44, color: '#ffc8ec', color2: '#ffffff', glow: true, trail: true, fx: { atk: 15 }, fxText: 'こうげき+15' },
 }
 
 // スキンの今の色（虹色は時間で変わる）

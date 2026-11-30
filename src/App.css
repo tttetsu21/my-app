@@ -558,3 +558,11 @@
   color: #ff8fb8;
   font-weight: 700;
 }
+
+/* 隠しスキンの特殊効果 */
+.overlay .skin-fx {
+  max-width: 96px;
+  font-size: 9px;
+  line-height: 1.2;
+  color: #ff8fb8;
+}

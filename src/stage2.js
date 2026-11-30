@@ -99,7 +99,9 @@ export function startBattle(g) {
   const armor = g.equips.armor && EQUIPS[g.equips.armor]
   const weapon = g.equips.weapon && EQUIPS[g.equips.weapon]
   const perks = g.perks ?? {} // ステージ1クリア報酬の特殊効果
-  const hp = g.diff.soulHp + (armor ? armor.hp : 0) + (perks.hp ?? 0)
+  const skin = g.skin ?? {}
+  const fx = skin.fx ?? {} // 隠しスキンの特殊効果
+  const hp = g.diff.soulHp + (armor ? armor.hp : 0) + (perks.hp ?? 0) + (fx.hp ?? 0)
   g.stage = 2
   g.score = 0
   g.time = 0
@@ -112,7 +114,7 @@ export function startBattle(g) {
   g.player.invuln = 0
   g.battle = {
     state: 'message',
-    text: `${BOSS_NAME} が 本気で 立ちはだかった！`,
+    text: `${BOSS_NAME} が 本気で 立ちはだかった！` + (skin.fxText ? `\n（${skin.name}：${skin.fxText}）` : ''),
     next: 'enemy', // いきなり先制攻撃（必殺技）
     specialPending: true,
     specialCount: 0,
@@ -122,7 +124,10 @@ export function startBattle(g) {
     itemSel: 0,
     hp,
     maxHp: hp,
-    atk: (weapon ? weapon.atk : 0) + (perks.atk ?? 0),
+    atk: (weapon ? weapon.atk : 0) + (perks.atk ?? 0) + (fx.atk ?? 0),
+    fx,
+    poison: [], // 毒：1つずつ残りターン数
+    extraAction: false, // 金まつおかうさぎ：この自分のターンはもう1回行動できる
     guard: perks.guard ?? 0, // 受けるダメージを減らす
     critZone: perks.critZone ?? 1, // クリティカルになる範囲の倍率
     regen: perks.regen ?? 0, // 敵のターンを耐えるたびに回復
@@ -182,13 +187,48 @@ function showMessage(bt, text, next, time = 1.8) {
   bt.timer = time
 }
 
-// 報酬「癒やしの風」：敵のターンを耐えきったら少し回復
-function turnRegen(g) {
+const POISON_TURNS = 3 // 毒が続くターン数
+const POISON_COLOR = '#b86bff'
+
+function heal(g, amount, y, color = '#7dffb0') {
   const bt = g.battle
-  if (!bt.regen || bt.hp <= 0 || bt.hp >= bt.maxHp) return
-  const healed = Math.min(bt.regen, bt.maxHp - bt.hp)
+  if (!amount || bt.hp <= 0 || bt.hp >= bt.maxHp) return
+  const healed = Math.min(amount, bt.maxHp - bt.hp)
   bt.hp += healed
-  popup(g, W / 2, 470, `+${healed}`, '#7dffb0')
+  popup(g, W / 2, y, `+${healed}`, color)
+}
+
+// 敵のターンを耐えきったとき（必殺技のターンもふくむ）
+function afterEnemyTurn(g) {
+  const bt = g.battle
+  const noDamage = bt.hp === bt.turnStartHp
+  // 報酬「癒やしの風」：耐えきったら少し回復
+  heal(g, bt.regen, 470)
+  // 水色・緑まつおかうさぎ：ノーダメージでよけきったら回復
+  if (noDamage) heal(g, bt.fx.dodgeHeal, 448, '#7ff6ff')
+  // 金まつおかうさぎ：ノーダメージなら、次の自分のターンは2回行動（その次には持ちこさない）
+  bt.extraAction = !!bt.fx.extraTurn && noDamage
+  if (bt.extraAction) bt.text = `金のかがやき！ このターンは 2回 行動できる！\n` + bt.text
+  // まつおか毒うさぎ：毒のダメージ（毒1つにつき fx.poison）
+  if (bt.poison.length) {
+    const dmg = bt.fx.poison * bt.poison.length
+    const boss = bt.boss
+    boss.hp = Math.max(0, boss.hp - dmg)
+    boss.shake = 0.3
+    popup(g, BOSS2_POS.x, BOSS2_POS.y - 40, `毒 ${dmg}`, POISON_COLOR)
+    burst(g, BOSS2_POS.x, BOSS2_POS.y, POISON_COLOR, 12)
+    addScore(g, dmg * 30)
+    bt.poison = bt.poison.map((t) => t - 1).filter((t) => t > 0)
+    if (boss.hp <= 0) winBattle(g)
+  }
+}
+
+function winBattle(g) {
+  const bt = g.battle
+  bt.state = 'win'
+  bt.text = `${BOSS_NAME} を たおした！`
+  bt.timer = 3
+  burst(g, BOSS2_POS.x, BOSS2_POS.y, '#ffd56b', 120)
 }
 
 function goMenu(bt) {
@@ -317,6 +357,7 @@ function strike(g) {
   const dmg = Math.max(1, Math.round(max * (critical ? 1.25 : 1 - dist * 0.85)))
   const boss = bt.boss
   boss.hp = Math.max(0, boss.hp - dmg)
+  if (bt.fx.poison) bt.poison.push(POISON_TURNS) // まつおか毒うさぎ：攻撃するたびに毒が1つ増える
   if (boss.hp > 0 && isRage(bt) && !bt.rageSpecialDone) {
     bt.rageSpecialDone = true
     bt.specialPending = true
@@ -520,7 +561,12 @@ export function updateBattle(g, dt, keys) {
   if (bt.state === 'message') {
     bt.timer -= dt
     if (bt.timer <= 0) {
-      if (bt.next === 'enemy' || bt.specialPending) startEnemyTurn(g)
+      if (bt.next === 'enemy' && bt.extraAction) {
+        // 金まつおかうさぎの2回行動：敵のターンの前に、もう1回自分の番
+        bt.extraAction = false
+        goMenu(bt)
+        bt.text = `もう1回 行動できる！\n` + bt.text
+      } else if (bt.next === 'enemy' || bt.specialPending) startEnemyTurn(g)
       else goMenu(bt)
     }
   } else if (bt.state === 'attack') {
@@ -531,10 +577,7 @@ export function updateBattle(g, dt, keys) {
     bt.timer -= dt
     if (bt.timer <= 0) {
       if (boss.hp <= 0) {
-        bt.state = 'win'
-        bt.text = `${BOSS_NAME} を たおした！`
-        bt.timer = 3
-        burst(g, BOSS2_POS.x, BOSS2_POS.y, '#ffd56b', 120)
+        winBattle(g)
       } else {
         showMessage(bt, bt.text, 'enemy', bt.specialPending ? 2.0 : 1.0)
       }
@@ -681,11 +724,12 @@ function updateEnemyTurn(g, dt, keys) {
           ? `${BOSS_NAME} の 先制攻撃「拍手喝采」！\n…毎回 同じ動き。おぼえれば よけられる？`
           : `${BOSS_NAME} が ふたたび「拍手喝采」を はなった！`
       addScore(g, perfect ? 3000 : 500)
+      afterEnemyTurn(g)
     } else {
       bt.turn += 1
       addScore(g, 500)
       goMenu(bt)
-      turnRegen(g)
+      afterEnemyTurn(g)
     }
   }
   return null
@@ -884,7 +928,7 @@ function updateShieldTurn(g, dt) {
     bt.turn += 1
     addScore(g, 500)
     goMenu(bt)
-    turnRegen(g)
+    afterEnemyTurn(g)
   }
   return null
 }

@@ -695,7 +695,8 @@ export default function App() {
       setSkinKey(hit.skin)
       if (gameRef.current) gameRef.current.skin = SKINS[hit.skin]
       cmdBufRef.current = []
-      setCmd({ keys: [], msg: `🐰 隠しキャラクター「${SKINS[hit.skin].name}」になった！` })
+      const sk = SKINS[hit.skin]
+      setCmd({ keys: [], msg: `🐰 隠しキャラクター「${sk.name}」になった！` + (sk.fxText ? `（ステージ2：${sk.fxText}）` : '') })
       return
     }
     cmdBufRef.current = buf
@@ -1060,6 +1061,7 @@ export default function App() {
                       {unlocked ? skin.name : '？？？'}
                     </span>
                     <span className="skin-stars">{skin.secret ? '隠し' : skin.tier ? '★'.repeat(skin.tier) : 'はじめから'}</span>
+                    {unlocked && skin.fxText && <span className="skin-fx">{skin.fxText}</span>}
                   </button>
                 )
               })}
