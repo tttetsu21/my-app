@@ -34,6 +34,7 @@ import {
 } from './shared.js'
 import { TITLES, TIER_COLORS, loadTitles, loadSkin, saveSkin, skinUnlocked, checkTitles } from './titles.js'
 import { startBattle, updateBattle, drawBattle, battleKey, battlePointer } from './stage2.js'
+import { REWARDS, REWARD_TIERS, rollRewards, NO_PERKS, perkSummary } from './rewards.js'
 
 // ===== ステージ1の設定 =====
 const PHASES = ['スパイラル', 'リング＆狙い撃ち', 'カーブ旋風', '花火', '二重スパイラル']
@@ -69,6 +70,7 @@ function createGame(diff = DIFFICULTIES.normal) {
     diff,
     stage: 1,
     items: { ...NO_ITEMS }, // 持っているアイテムの数（ステージ2で使う）
+    perks: {}, // ステージ1クリア報酬の特殊効果（ステージ2で効く）
     equips: { ...NO_EQUIPS }, // 装備中の武器・防具（ステージ2で効果がある）
     skin: SKINS[loadSkin()], // 着せ替え
     stats: { gotEquip: false, gotLegend: false }, // 称号のための記録
@@ -630,12 +632,13 @@ export default function App() {
   }
 
   // ゲーム開始。items・equips はステージ2に持っていくアイテムと装備
-  const start = (d = diffRef.current, st = stageRef.current, items = NO_ITEMS, equips = NO_EQUIPS) => {
+  const start = (d = diffRef.current, st = stageRef.current, items = NO_ITEMS, equips = NO_EQUIPS, perks = NO_PERKS) => {
     setDiff(d)
     setStage(st)
     const g = createGame(d)
     g.items = { ...items }
     g.equips = { ...equips }
+    g.perks = { ...perks }
     if (st === 2) startBattle(g)
     gameRef.current = g
     keysRef.current.clear()
@@ -646,12 +649,28 @@ export default function App() {
   // 同じステージをもう一度（ステージ2は同じアイテムを持って再挑戦）
   const retry = () => {
     const res = resultRef.current
-    if (res.stage === 2) start(diffRef.current, 2, res.startItems, res.startEquips)
+    if (res.stage === 2) start(diffRef.current, 2, res.startItems, res.startEquips, res.startPerks)
     else start(diffRef.current, 1)
   }
 
   // ステージ1で集めたアイテムと装備を持ってステージ2へ
-  const continueToStage2 = () => start(diffRef.current, 2, resultRef.current.items, resultRef.current.equips)
+  const continueToStage2 = () => {
+    const res = resultRef.current
+    start(diffRef.current, 2, res.items, res.equips, res.perks)
+  }
+
+  // ステージ1クリア報酬を選ぶ（1回だけ）
+  const pickReward = (i) => {
+    const res = resultRef.current
+    if (!res?.rewardChoices || res.reward) return
+    const key = res.rewardChoices[i]
+    if (!key) return
+    const s = { items: { ...res.items }, equips: { ...res.equips }, perks: { ...res.perks } }
+    const msg = REWARDS[key].apply(s)
+    const next = { ...res, ...s, reward: key, rewardMsg: msg }
+    resultRef.current = next
+    setResult(next)
+  }
 
   const toTitle = () => {
     screenRef.current = 'title'
@@ -688,6 +707,13 @@ export default function App() {
             startItems: { ...(g.startItems ?? NO_ITEMS) },
             equips: { ...g.equips },
             startEquips: { ...(g.startEquips ?? NO_EQUIPS) },
+            perks: { ...(g.perks ?? NO_PERKS) },
+            startPerks: { ...(g.startPerks ?? NO_PERKS) },
+          }
+          // ステージ1クリア：報酬の三択
+          if (g.stage === 1 && end === 'clear') {
+            res.rewardChoices = rollRewards(res)
+            res.reward = null
           }
           resultRef.current = res
           screenRef.current = end
@@ -731,10 +757,13 @@ export default function App() {
         // 結果画面：ステージ1クリア後は Enter でステージ2へ、それ以外は Enter でもう一度
         // ステージ1の後（クリアでもゲームオーバーでも）は 2 キーで拾ったものを持ってステージ2へ
         const stage1Clear = scr === 'clear' && resultRef.current.stage === 1
-        if (e.key === 'Enter' || e.key === ' ') {
+        const choosing = stage1Clear && !resultRef.current.reward && resultRef.current.rewardChoices?.length
+        if (choosing && ['1', '2', '3'].includes(e.key)) pickReward(Number(e.key) - 1)
+        else if (e.key === 'Enter' || e.key === ' ') {
+          if (choosing) return // 報酬を選ぶまではステージ2へ進まない
           if (stage1Clear) continueToStage2()
           else retry()
-        } else if (e.key === '2' && resultRef.current.stage === 1) continueToStage2()
+        } else if (e.key === '2' && resultRef.current.stage === 1 && !stage1Clear) continueToStage2()
         else if (e.key === 'r' || e.key === 'R') retry()
         else if (e.key === 'Escape') toTitle()
         return
@@ -943,6 +972,31 @@ export default function App() {
             )}
 
             {stage1Over && <p className="sub">拾ったアイテム・装備は ステージ2に持っていけるよ</p>}
+            {stage1Clear && result.rewardChoices?.length > 0 && (
+              <div className="rewards">
+                <strong>🎁 クリア報酬を 1つ 選ぼう</strong>
+                {result.rewardChoices.map((key, i) => {
+                  const r = REWARDS[key]
+                  const tier = REWARD_TIERS[r.tier]
+                  const chosen = result.reward === key
+                  return (
+                    <button
+                      key={key}
+                      className={`reward${chosen ? ' chosen' : ''}`}
+                      style={{ borderColor: tier.color }}
+                      disabled={!!result.reward && !chosen}
+                      onClick={() => pickReward(i)}
+                    >
+                      <span className="reward-name" style={{ color: tier.color }}>
+                        {i + 1}. {r.name}
+                      </span>
+                      <span className="reward-desc">{r.desc}</span>
+                    </button>
+                  )
+                })}
+                {result.rewardMsg && <p className="reward-msg">{result.rewardMsg}</p>}
+              </div>
+            )}
             {(stage1Clear || stage1Over) && (
               <div className="item-summary">
                 {Object.values(ITEMS).map((item) => (
@@ -966,7 +1020,14 @@ export default function App() {
                 })}
               </div>
             )}
-            {stage1Clear && <button onClick={continueToStage2}>この装備でステージ2へ</button>}
+            {stage1Clear && perkSummary(result.perks).length > 0 && (
+              <div className="perk-summary">{perkSummary(result.perks).join(' ／ ')}</div>
+            )}
+            {stage1Clear && (
+              <button onClick={continueToStage2} disabled={!!result.rewardChoices?.length && !result.reward}>
+                {result.rewardChoices?.length && !result.reward ? '報酬を選んでね' : 'この装備でステージ2へ'}
+              </button>
+            )}
             <button className={stage1Clear ? 'secondary' : undefined} onClick={retry}>
               もう一度
             </button>
@@ -985,7 +1046,9 @@ export default function App() {
             </button>
             <p className="hint">
               {stage1Clear
-                ? 'Enter でステージ2へ ／ R でもう一度 ／ Esc でタイトルへ'
+                ? result.rewardChoices?.length && !result.reward
+                  ? '1・2・3 で報酬を選ぶ ／ R でもう一度 ／ Esc でタイトルへ'
+                  : 'Enter でステージ2へ ／ R でもう一度 ／ Esc でタイトルへ'
                 : stage1Over
                   ? 'Enter・R でもう一度 ／ 2 でステージ2へ ／ Esc でタイトルへ'
                   : 'Enter・R でもう一度 ／ Esc でタイトルへ'}

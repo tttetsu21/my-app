@@ -98,12 +98,14 @@ export function startBattle(g) {
   // 防具で最大HP、武器で攻撃力が上がる
   const armor = g.equips.armor && EQUIPS[g.equips.armor]
   const weapon = g.equips.weapon && EQUIPS[g.equips.weapon]
-  const hp = g.diff.soulHp + (armor ? armor.hp : 0)
+  const perks = g.perks ?? {} // ステージ1クリア報酬の特殊効果
+  const hp = g.diff.soulHp + (armor ? armor.hp : 0) + (perks.hp ?? 0)
   g.stage = 2
   g.score = 0
   g.time = 0
   g.startItems = { ...g.items } // 「もう一度」のときに同じアイテム・装備で始めるため
   g.startEquips = { ...g.equips }
+  g.startPerks = { ...perks }
   g.bullets = []
   g.shots = []
   g.drops = []
@@ -120,7 +122,10 @@ export function startBattle(g) {
     itemSel: 0,
     hp,
     maxHp: hp,
-    atk: weapon ? weapon.atk : 0,
+    atk: (weapon ? weapon.atk : 0) + (perks.atk ?? 0),
+    guard: perks.guard ?? 0, // 受けるダメージを減らす
+    critZone: perks.critZone ?? 1, // クリティカルになる範囲の倍率
+    regen: perks.regen ?? 0, // 敵のターンを耐えるたびに回復
     crits: 0, // 称号のための記録：クリティカル回数
     itemsUsed: 0, // 使ったアイテムの数
     minHp: hp, // いちばん減ったときのHP
@@ -175,6 +180,15 @@ function showMessage(bt, text, next, time = 1.8) {
   bt.text = text
   bt.next = next
   bt.timer = time
+}
+
+// 報酬「癒やしの風」：敵のターンを耐えきったら少し回復
+function turnRegen(g) {
+  const bt = g.battle
+  if (!bt.regen || bt.hp <= 0 || bt.hp >= bt.maxHp) return
+  const healed = Math.min(bt.regen, bt.maxHp - bt.hp)
+  bt.hp += healed
+  popup(g, W / 2, 470, `+${healed}`, '#7dffb0')
 }
 
 function goMenu(bt) {
@@ -295,8 +309,9 @@ function eatItem(g, key) {
 function strike(g) {
   const bt = g.battle
   const dist = Math.abs(bt.gauge - 0.5) * 2 // 0 = ど真ん中, 1 = 端
-  if (dist < 0.06) bt.crits += 1 // 称号の記録はジュースなしのクリティカルだけ
-  const critical = dist < 0.06 || bt.critNext
+  const zone = 0.06 * bt.critZone
+  if (dist < zone) bt.crits += 1 // 称号の記録はジュースなしのクリティカルだけ
+  const critical = dist < zone || bt.critNext
   bt.critNext = false
   const max = lv(g, 22, 20, 18) + bt.atk
   const dmg = Math.max(1, Math.round(max * (critical ? 1.25 : 1 - dist * 0.85)))
@@ -635,7 +650,7 @@ function updateEnemyTurn(g, dt, keys) {
       if (e.cmode === 'blue' && !moving) continue // 青：止まっていればセーフ
       if (e.cmode === 'orange' && moving) continue // オレンジ：動いていればセーフ
       if (Math.hypot(e.x - p.x, e.y - p.y) < e.r + p.r) {
-        const dmg = e.heavy ? lv(g, 6, 8, 10) : lv(g, 3, 4, 5)
+        const dmg = Math.max(1, (e.heavy ? lv(g, 6, 8, 10) : lv(g, 3, 4, 5)) - bt.guard)
         bt.hp = Math.max(0, bt.hp - dmg)
         p.invuln = 1
         burst(g, p.x, p.y, '#ffffff', 16)
@@ -668,6 +683,7 @@ function updateEnemyTurn(g, dt, keys) {
       bt.turn += 1
       addScore(g, 500)
       goMenu(bt)
+      turnRegen(g)
     }
   }
   return null
@@ -852,7 +868,7 @@ function updateShieldTurn(g, dt) {
       burst(g, e.x, e.y, SHIELD_COLOR, 10)
       addScore(g, 50)
     } else if (p.invuln === 0) {
-      const dmg = lv(g, 3, 4, 5)
+      const dmg = Math.max(1, lv(g, 3, 4, 5) - bt.guard)
       bt.hp = Math.max(0, bt.hp - dmg)
       p.invuln = 0.5 // 次の矢にも反応できるよう短め
       burst(g, cx, cy, '#ffffff', 16)
@@ -866,6 +882,7 @@ function updateShieldTurn(g, dt) {
     bt.turn += 1
     addScore(g, 500)
     goMenu(bt)
+    turnRegen(g)
   }
   return null
 }

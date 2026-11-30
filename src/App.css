@@ -375,3 +375,72 @@
 .overlay .new-titles button.secondary {
   margin-top: 6px;
 }
+
+/* ===== ステージ1クリア報酬（三択） ===== */
+.overlay .rewards {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  width: min(340px, 100%);
+  margin: 4px 0;
+}
+
+.overlay .rewards strong {
+  color: #fff3a0;
+}
+
+.overlay button.reward {
+  margin: 0;
+  padding: 8px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 2px solid;
+  border-radius: 12px;
+  color: #fff;
+  text-align: left;
+}
+
+.overlay button.reward:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.overlay button.reward.chosen {
+  background: rgba(255, 243, 160, 0.16);
+}
+
+.overlay button.reward:disabled:not(.chosen) {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.overlay .reward-name {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.overlay .reward-desc {
+  font-size: 13px;
+  font-weight: 400;
+  color: #c9c9e6;
+}
+
+.overlay .reward-msg {
+  margin: 2px 0 0;
+  font-weight: 700;
+  color: #7dffb0;
+}
+
+.overlay .perk-summary {
+  font-size: 13px;
+  font-weight: 700;
+  color: #7dffb0;
+}
+
+.overlay button:disabled:not(.reward) {
+  opacity: 0.45;
+  cursor: default;
+}
