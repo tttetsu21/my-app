@@ -770,8 +770,8 @@ function newArrow(g) {
   const dirs = Object.keys(DIRS)
   return {
     from: dirs[Math.floor(Math.random() * dirs.length)],
-    v: lv(g, 170, 210, 250) * g.diff.speed,
-    trick: Math.random() < lv(g, 0, 0.25, 0.35),
+    v: lv(g, 170, 240, 250) * g.diff.speed,
+    trick: Math.random() < lv(g, 0, 0.32, 0.35),
   }
 }
 
@@ -812,7 +812,7 @@ function updateShieldTurn(g, dt) {
   bt.ptimer -= dt
 
   // 矢は「盾に届く時刻」から逆算して出す → 届く間隔が一定以上あくので必ず防げる
-  const gap = lv(g, 0.42, 0.32, 0.25) * (isRage(bt) ? 0.85 : 1)
+  const gap = lv(g, 0.42, 0.27, 0.25) * (isRage(bt) ? 0.85 : 1)
   while (bt.nextArrival < end) {
     const a = bt.nextArrow
     // 盾に届くまでに進む道のり。黄色い矢は半周ぶん長い
