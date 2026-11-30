@@ -1,8 +1,8 @@
 // ステージ1・ステージ2で共通して使う設定と関数
 import bossUrl from './assets/boss.png'
 import handUrl from './assets/hand.png'
+import usagiCyanUrl from './assets/secret/usagi_cyan.png'
 import usagiGreenUrl from './assets/secret/usagi_green.png'
-import usagiYellowUrl from './assets/secret/usagi_yellow.png'
 import usagiGoldUrl from './assets/secret/usagi_gold.png'
 import usagiPinkUrl from './assets/secret/usagi_pink.png'
 import usagiPurpleUrl from './assets/secret/usagi_purple.png'
@@ -28,8 +28,8 @@ function loadImg(url) {
   return img
 }
 const SECRET_IMGS = {
+  usagiCyan: loadImg(usagiCyanUrl),
   usagiGreen: loadImg(usagiGreenUrl),
-  usagiYellow: loadImg(usagiYellowUrl),
   usagiGold: loadImg(usagiGoldUrl),
   usagiPink: loadImg(usagiPinkUrl),
   usagiPurple: loadImg(usagiPurpleUrl),
@@ -251,12 +251,12 @@ export const SKINS = {
   gold: { key: 'gold', name: 'ゴールド', tier: 3, shape: 'wing', color: '#ffd84d', color2: '#fff3a0', glow: true, trail: true },
   diamond: { key: 'diamond', name: 'ダイヤモンド', tier: 4, shape: 'gem', color: '#bff6ff', color2: '#ffffff', glow: true, trail: true },
   // 隠しキャラクター（隠しコマンドで解放。secret.js を参照）。img は画像、size は高さ
-  usagiGreen: { key: 'usagiGreen', name: 'みどりうさぎ', tier: 1, secret: true, img: 'usagiGreen', size: 34, color: '#8fffc4' },
-  usagiYellow: { key: 'usagiYellow', name: 'きいろうさぎ', tier: 2, secret: true, img: 'usagiYellow', size: 34, color: '#fff27a' },
-  usagiGold: { key: 'usagiGold', name: 'きんのうさぎ', tier: 3, secret: true, img: 'usagiGold', size: 36, color: '#ffd84d', glow: true, trail: true },
-  usagiPink: { key: 'usagiPink', name: 'ももいろうさぎ', tier: 1, secret: true, img: 'usagiPink', size: 34, color: '#ffd6f0' },
-  usagiPurple: { key: 'usagiPurple', name: 'むらさきうさぎ', tier: 2, secret: true, img: 'usagiPurple', size: 34, color: '#a86bff' },
-  usagiMacho: { key: 'usagiMacho', name: 'マッチョうさぎ', tier: 4, secret: true, img: 'usagiMacho', size: 44, color: '#ffc8ec', color2: '#ffffff', glow: true, trail: true },
+  usagiCyan: { key: 'usagiCyan', name: '水色まつおかうさぎ', tier: 1, secret: true, img: 'usagiCyan', size: 34, color: '#7ff6ff' },
+  usagiGreen: { key: 'usagiGreen', name: '緑まつおかうさぎ', tier: 1, secret: true, img: 'usagiGreen', size: 34, color: '#8fffc4' },
+  usagiPink: { key: 'usagiPink', name: 'まつおかうさぎ', tier: 2, secret: true, img: 'usagiPink', size: 34, color: '#ffd6f0' },
+  usagiPurple: { key: 'usagiPurple', name: 'まつおか毒うさぎ', tier: 2, secret: true, img: 'usagiPurple', size: 34, color: '#a86bff' },
+  usagiGold: { key: 'usagiGold', name: '金まつおかうさぎ', tier: 3, secret: true, img: 'usagiGold', size: 36, color: '#ffd84d', glow: true, trail: true },
+  usagiMacho: { key: 'usagiMacho', name: 'むきおかうさぎ', tier: 4, secret: true, img: 'usagiMacho', size: 44, color: '#ffc8ec', color2: '#ffffff', glow: true, trail: true },
 }
 
 // スキンの今の色（虹色は時間で変わる）

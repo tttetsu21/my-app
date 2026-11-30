@@ -7,11 +7,11 @@ const SECRET_KEY = 'kanadoo-secret-skins'
 
 // keys：入力するキー（↑↓←→ と Z）
 export const SECRETS = [
-  { skin: 'usagiGreen', stage: 1, diff: 'easy', keys: ['ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'z'] },
-  { skin: 'usagiYellow', stage: 1, diff: 'normal', keys: ['ArrowUp', 'ArrowDown', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'z'] },
-  { skin: 'usagiGold', stage: 1, diff: 'hard', keys: ['ArrowUp', 'ArrowUp', 'ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowDown', 'z'] },
-  { skin: 'usagiPink', stage: 2, diff: 'easy', keys: ['ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'z'] },
-  { skin: 'usagiPurple', stage: 2, diff: 'normal', keys: ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'ArrowRight', 'z'] },
+  { skin: 'usagiCyan', stage: 1, diff: 'easy', keys: ['ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'z'] },
+  { skin: 'usagiGreen', stage: 1, diff: 'normal', keys: ['ArrowUp', 'ArrowDown', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'z'] },
+  { skin: 'usagiPink', stage: 1, diff: 'hard', keys: ['ArrowUp', 'ArrowUp', 'ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowDown', 'z'] },
+  { skin: 'usagiPurple', stage: 2, diff: 'easy', keys: ['ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'z'] },
+  { skin: 'usagiGold', stage: 2, diff: 'normal', keys: ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'ArrowRight', 'z'] },
   // いちばん難しいモード（ステージ2・ハード）をクリアしたときのキャラクター
   {
     skin: 'usagiMacho',
