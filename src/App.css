@@ -444,3 +444,10 @@
   opacity: 0.45;
   cursor: default;
 }
+
+/* 次のスコア称号までの点数 */
+.overlay .score-goal {
+  margin: 0;
+  font-size: 13px;
+  color: #c9c9e6;
+}

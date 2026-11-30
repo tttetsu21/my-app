@@ -130,6 +130,29 @@ export const TITLES = [
 // 称号の★の色（装備のレア度と同じ色づかい）
 export const TIER_COLORS = { 1: '#e0e0e0', 2: '#5cb8ff', 3: '#c58bff', 4: '#ffd84d' }
 
+// ===== スコアの称号 =====
+// どのステージ・難易度でも、1回のプレイのスコアが score 以上なら獲得
+const SCORE_TITLES = [
+  { key: 'score1', name: 'スコアハンター', tier: 1, skin: 'bronze', score: 10000 },
+  { key: 'score2', name: 'ハイスコアラー', tier: 2, skin: 'silver', score: 30000 },
+  { key: 'score3', name: 'スコアマスター', tier: 3, skin: 'gold', score: 50000 },
+  { key: 'score4', name: 'スコアの王者', tier: 4, skin: 'diamond', score: 70000 },
+]
+for (const t of SCORE_TITLES) {
+  TITLES.push({
+    ...t,
+    cond: `1回のプレイで スコア ${t.score.toLocaleString()} 点以上（どのステージでもOK）`,
+    check: (g) => g.score >= t.score,
+  })
+}
+// コレクション画面で★の順にならぶように
+TITLES.sort((a, b) => a.tier - b.tier)
+
+// まだ持っていない、次のスコア称号（なければ null）
+export function nextScoreTitle(owned) {
+  return TITLES.find((t) => t.score && !owned.has(t.key)) ?? null
+}
+
 // ===== 保存（使えない環境でも落ちないように try/catch） =====
 export function loadTitles() {
   try {

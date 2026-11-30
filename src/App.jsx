@@ -32,7 +32,16 @@ import {
   SKINS,
   skinTrail,
 } from './shared.js'
-import { TITLES, TIER_COLORS, loadTitles, loadSkin, saveSkin, skinUnlocked, checkTitles } from './titles.js'
+import {
+  TITLES,
+  TIER_COLORS,
+  loadTitles,
+  loadSkin,
+  saveSkin,
+  skinUnlocked,
+  checkTitles,
+  nextScoreTitle,
+} from './titles.js'
 import { startBattle, updateBattle, drawBattle, battleKey, battlePointer } from './stage2.js'
 import { REWARDS, REWARD_TIERS, rollRewards, NO_PERKS, perkSummary } from './rewards.js'
 
@@ -591,7 +600,7 @@ function SkinPreview({ skin, locked }) {
     const paint = () => {
       ctx.clearRect(0, 0, 56, 56)
       drawShip(ctx, { x: 28, y: 28, r: 1, invuln: 0 }, { scale: 1.3, skin: shown })
-      if (!locked && (skin.rainbow || skin.shape === 'star' || skin.shape === 'phoenix' || skin.shape === 'clap')) raf = requestAnimationFrame(paint)
+      if (!locked && (skin.rainbow || skin.shape === 'star' || skin.shape === 'phoenix' || skin.shape === 'clap' || skin.shape === 'gem')) raf = requestAnimationFrame(paint)
     }
     paint()
     return () => cancelAnimationFrame(raf)
@@ -967,6 +976,19 @@ export default function App() {
                 </button>
               </div>
             )}
+
+            {(() => {
+              // 次のスコア称号まであと何点か（スコアでスキンが手に入る）
+              const next = nextScoreTitle(titles)
+              if (!next) return null
+              return (
+                <p className="score-goal">
+                  スコア {next.score.toLocaleString()} 点で スキン「
+                  <span style={{ color: TIER_COLORS[next.tier] }}>{SKINS[next.skin].name}</span>」（あと{' '}
+                  {Math.max(0, next.score - result.score).toLocaleString()} 点）
+                </p>
+              )
+            })()}
 
             {stage2Lost && (
               <div className="tip">

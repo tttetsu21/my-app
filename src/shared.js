@@ -224,6 +224,11 @@ export const SKINS = {
   // ★4：虹色・金色に輝く伝説のスキン
   rainbow: { key: 'rainbow', name: 'レインボー', tier: 4, shape: 'star', color: '#ffffff', glow: true, trail: true, rainbow: true },
   phoenix: { key: 'phoenix', name: 'フェニックス', tier: 4, shape: 'phoenix', color: '#ffd84d', color2: '#ff6b3d', glow: true, trail: true },
+  // スコアで手に入るスキン：ブロンズ → シルバー → ゴールド → ダイヤモンド
+  bronze: { key: 'bronze', name: 'ブロンズ', tier: 1, shape: 'arrow', color: '#d08a4a' },
+  silver: { key: 'silver', name: 'シルバー', tier: 2, shape: 'delta', color: '#e6e6f0', color2: '#8f96b3' },
+  gold: { key: 'gold', name: 'ゴールド', tier: 3, shape: 'wing', color: '#ffd84d', color2: '#fff3a0', glow: true, trail: true },
+  diamond: { key: 'diamond', name: 'ダイヤモンド', tier: 4, shape: 'gem', color: '#bff6ff', color2: '#ffffff', glow: true, trail: true },
 }
 
 // スキンの今の色（虹色は時間で変わる）
@@ -269,6 +274,20 @@ function shapePath(ctx, shape, c1, c2, t) {
       ctx.ellipse(side * open, 0, 4, 6, side * 0.3, 0, Math.PI * 2)
       ctx.fill()
       ctx.fillRect(side * open - 1.5 + side * 1.5, 4, 3, 5) // 手首
+    }
+  } else if (shape === 'gem') {
+    // きらめくダイヤ：カットされた宝石と、まわりを回る光
+    poly([[0, -16], [-11, -3], [0, 14], [11, -3]], c1)
+    poly([[0, -16], [-4, -3], [0, 14], [4, -3]], c2)
+    poly([[-11, -3], [11, -3], [0, 1]], 'rgba(120,200,255,0.55)')
+    const tw = 0.5 + Math.abs(Math.sin(t * 5)) * 0.5
+    for (let i = 0; i < 2; i++) {
+      const a = t * 3 + i * Math.PI
+      const sx = Math.cos(a) * 15
+      const sy = Math.sin(a) * 15
+      const k = 3.5 * tw
+      poly([[sx, sy - k], [sx + k * 0.35, sy], [sx, sy + k], [sx - k * 0.35, sy]], c2)
+      poly([[sx - k, sy], [sx, sy + k * 0.35], [sx + k, sy], [sx, sy - k * 0.35]], c2)
     }
   } else if (shape === 'phoenix') {
     // 羽ばたく大きな翼
