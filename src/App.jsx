@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import './App.css'
 import {
   W,
+  ENDLESS,
   H,
   BOSS_SIZE,
   HAND_SIZE,
@@ -110,7 +111,10 @@ function createGame(diff = DIFFICULTIES.normal) {
     drops: [], // 画面上に落ちているアイテム・装備
     popups: [],
     easy: diff.key === 'easy',
-    hard: diff.key === 'hard',
+    hard: diff.key === 'hard' || !!diff.endless, // エンドレスはハードの弾幕から
+    endless: !!diff.endless,
+    loop: 1, // エンドレスの周回数
+    speedMul: 1, // エンドレス：周回ごとに弾が速くなる
     player: { x: W / 2, y: H - 80, r: 3, invuln: 2 },
     shots: [],
     bullets: [],
@@ -132,7 +136,7 @@ function createGame(diff = DIFFICULTIES.normal) {
 // extra には curve（曲がる速さ）や fuse（爆発までの秒数）を指定できる
 // 弾の速さには難易度の倍率がかかる
 function fire(g, x, y, angle, speed, r, color, extra) {
-  const v = speed * g.diff.speed
+  const v = speed * g.diff.speed * (g.speedMul ?? 1)
   g.bullets.push({ x, y, vx: Math.cos(angle) * v, vy: Math.sin(angle) * v, r, color, ...extra })
 }
 
@@ -323,7 +327,16 @@ function updateDrops(g, dt) {
         continue
       }
       const item = ITEMS[d.key]
-      if ((g.items[d.key] ?? 0) < ITEM_MAX) {
+      if (g.endless) {
+        // エンドレス：ステージ2が無いので、ケーキは残機+1、ほかはスコアに
+        if (d.key === 'cake' && g.lives < ENDLESS_LIFE_MAX) {
+          g.lives += 1
+          popup(g, d.x, d.y - 16, '1UP!', '#ffc8ec')
+        } else {
+          addScore(g, 1000)
+          popup(g, d.x, d.y - 16, `${item.name} +${Math.round(1000 * scoreRate(g))}`, '#fff3a0')
+        }
+      } else if ((g.items[d.key] ?? 0) < ITEM_MAX) {
         g.items[d.key] = (g.items[d.key] ?? 0) + 1
         popup(g, d.x, d.y - 16, `${item.name} GET!`, '#fff3a0')
       } else {
@@ -334,6 +347,34 @@ function updateDrops(g, dt) {
     }
   }
   g.drops = g.drops.filter((d) => !d.dead && d.y < H + 20)
+}
+
+// ===== エンドレスモード =====
+const ENDLESS_LIFE_MAX = 9
+const ENDLESS_HP_UP = 0.25 // 周回ごとにボスの体力 +25%
+const ENDLESS_SPEED_UP = 0.07 // 周回ごとに弾の速さ +7%（最大1.6倍）
+
+// ボスを倒したら次の周回へ（残機+1・ボスが強くなって復活）
+function nextLoop(g) {
+  const b = g.boss
+  const p = g.player
+  const bonus = 10000 * g.loop
+  addScore(g, bonus)
+  burst(g, b.x, b.y, '#ffd56b', 120)
+  for (const e of g.bullets) if (Math.random() < 0.3) burst(g, e.x, e.y, e.color, 2)
+  g.bullets = []
+  g.loop += 1
+  g.speedMul = Math.min(1.6, 1 + ENDLESS_SPEED_UP * (g.loop - 1))
+  b.maxHp = Math.round(g.diff.hp * (1 + ENDLESS_HP_UP * (g.loop - 1)))
+  b.hp = b.maxHp
+  b.phase = 0
+  b.handCd = 2
+  b.fire = b.fire2 = b.fire3 = 1
+  g.banner = 2.5
+  g.phaseHit = false
+  p.invuln = Math.max(p.invuln, 2.5)
+  if (g.lives < ENDLESS_LIFE_MAX) g.lives += 1
+  popup(g, W / 2, H / 2 - 40, `LOOP ${g.loop}！ +${Math.round(bonus * scoreRate(g))}  1UP`, '#c58bff')
 }
 
 // ===== 隠しスキンのステージ1効果 =====
@@ -557,7 +598,14 @@ function update(g, dt, keys) {
     }
   }
 
+  // エンドレス：終了ボタン
+  if (g.quitReq) return 'over'
+
   // ボス撃破
+  if (b.hp <= 0 && g.endless) {
+    nextLoop(g)
+    return null
+  }
   if (b.hp <= 0) {
     burst(g, b.x, b.y, '#ffd56b', 120)
     g.bullets = []
@@ -717,7 +765,8 @@ function draw(ctx, g, screen) {
     ctx.fillText(`${'♥'.repeat(Math.max(0, Math.floor(g.lives + 0.001)))}${g.lives % 1 >= 0.25 ? '♡' : ''}  ${g.time.toFixed(1)}s`, W - 20, 42)
     ctx.textAlign = 'center'
     ctx.fillStyle = lv(g, '#9dffc4', '#c9c9e6', '#ff8a8a')
-    ctx.fillText(`${g.diff.label}  PHASE ${b.phase + 1}/${PHASES.length}`, W / 2, 42)
+    if (g.endless) ctx.fillStyle = ENDLESS.color
+    ctx.fillText(`${g.endless ? `ENDLESS LOOP ${g.loop}` : g.diff.label}  PHASE ${b.phase + 1}/${PHASES.length}`, W / 2, 42)
     drawItemCounts(ctx, g, 20, H - 20)
     drawEquipHud(ctx, g, 140, H - 20)
 
@@ -726,7 +775,7 @@ function draw(ctx, g, screen) {
       ctx.globalAlpha = Math.min(1, g.banner)
       ctx.fillStyle = '#ff8fb8'
       ctx.font = 'bold 26px system-ui, sans-serif'
-      ctx.fillText(PHASES[b.phase], W / 2, H / 2)
+      ctx.fillText(g.endless && b.phase === 0 ? `LOOP ${g.loop}  ${PHASES[b.phase]}` : PHASES[b.phase], W / 2, H / 2)
       ctx.globalAlpha = 1
     }
   }
@@ -887,7 +936,8 @@ export default function App() {
 
   // ゲーム開始。items・equips はステージ2に持っていくアイテムと装備
   const start = (d = diffRef.current, st = stageRef.current, items = NO_ITEMS, equips = NO_EQUIPS, perks = NO_PERKS) => {
-    setDiff(d)
+    if (d.endless) st = 1 // エンドレスはステージ1だけ（タイトルの難易度選択は変えない）
+    else setDiff(d)
     setStage(st)
     const g = createGame(d)
     g.items = { ...items }
@@ -904,7 +954,8 @@ export default function App() {
   // 同じステージをもう一度（ステージ2は同じアイテムを持って再挑戦）
   const retry = () => {
     const res = resultRef.current
-    if (res.stage === 2) start(diffRef.current, 2, res.startItems, res.startEquips, res.startPerks)
+    if (res.endless) start(ENDLESS, 1)
+    else if (res.stage === 2) start(diffRef.current, 2, res.startItems, res.startEquips, res.startPerks)
     else start(diffRef.current, 1)
   }
 
@@ -925,6 +976,13 @@ export default function App() {
     const next = { ...res, ...s, reward: key, rewardMsg: msg }
     resultRef.current = next
     setResult(next)
+  }
+
+  const startEndless = () => start(ENDLESS, 1)
+  // エンドレスを終える（次のフレームで結果画面へ）
+  const quitEndless = () => {
+    const g = gameRef.current
+    if (g?.endless && screenRef.current === 'playing') g.quitReq = true
   }
 
   const toTitle = () => {
@@ -972,6 +1030,9 @@ export default function App() {
             perfect,
             newPerfect,
             clearBonus: g.stage === 1 && end === 'clear' ? g.clearBonus : null,
+            endless: g.endless,
+            loop: g.loop,
+            quit: !!g.quitReq,
           }
           // ステージ1クリア：報酬の三択（スコアが高いほど良い報酬が出やすい）
           if (g.stage === 1 && end === 'clear') {
@@ -1003,6 +1064,7 @@ export default function App() {
       const scr = screenRef.current
       if (scr === 'title') {
         if (e.key === 'Enter' || e.key === ' ') start()
+        else if (e.key === 'e' || e.key === 'E') startEndless()
         // ←→ で難易度、↑↓ でステージを切り替える
         else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
           const list = Object.values(DIFFICULTIES)
@@ -1028,6 +1090,11 @@ export default function App() {
       if (scr !== 'playing') {
         // 結果画面：ステージ1クリア後は Enter でステージ2へ、それ以外は Enter でもう一度
         // ステージ1の後（クリアでもゲームオーバーでも）は 2 キーで拾ったものを持ってステージ2へ
+        if (resultRef.current.endless) {
+          if (e.key === 'Enter' || e.key === ' ' || e.key === 'r' || e.key === 'R') retry()
+          else if (e.key === 'Escape') toTitle()
+          return
+        }
         const stage1Clear = scr === 'clear' && resultRef.current.stage === 1
         const choosing = stage1Clear && !resultRef.current.reward && resultRef.current.rewardChoices?.length
         if (choosing && ['1', '2', '3'].includes(e.key)) pickReward(Number(e.key) - 1)
@@ -1038,6 +1105,10 @@ export default function App() {
         } else if (e.key === '2' && resultRef.current.stage === 1 && !stage1Clear) continueToStage2()
         else if (e.key === 'r' || e.key === 'R') retry()
         else if (e.key === 'Escape') toTitle()
+        return
+      }
+      if (e.key === 'Escape' && gameRef.current.endless) {
+        quitEndless()
         return
       }
       // ステージ2はコマンド選択などのため、押した瞬間も伝える
@@ -1096,7 +1167,8 @@ export default function App() {
   }
 
   const stage1Clear = screen === 'clear' && result?.stage === 1
-  const stage1Over = screen === 'over' && result?.stage === 1
+  const endlessResult = !!result?.endless
+  const stage1Over = screen === 'over' && result?.stage === 1 && !endlessResult
   const stage2Lost = screen === 'over' && result?.stage === 2
 
   return (
@@ -1111,6 +1183,12 @@ export default function App() {
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
         />
+
+        {screen === 'playing' && gameRef.current?.endless && (
+          <button className="quit-btn" onClick={quitEndless} title="エンドレスを終了（Esc）">
+            終了
+          </button>
+        )}
 
         {screen === 'title' && (
           <div className="overlay">
@@ -1168,6 +1246,12 @@ export default function App() {
               ))}
             </div>
             <p className={`diff-note ${diff.key}`}>{DIFF_NOTES[stage][diff.key]}</p>
+            <button className="endless-btn" onClick={startEndless}>
+              ♾ ENDLESS（E）
+              <span className="best">
+                HARD級から・倒すたびに強くなる ／ BEST {loadBest(ENDLESS, 1)}
+              </span>
+            </button>
             <p className="hint">↑↓ でステージ ／ ←→ で難易度 ／ Enter・Space で開始</p>
             <button className="secondary" onClick={openCollection}>
               🏆 称号・着せ替え（{titles.size}/{TITLES.length}）
@@ -1270,10 +1354,14 @@ export default function App() {
 
         {(screen === 'over' || screen === 'clear') && result && (
           <div className="overlay">
-            <h1>{screen === 'clear' ? `STAGE ${result.stage} CLEAR!` : 'GAME OVER'}</h1>
-            <p className={`diff-tag ${diff.key}`}>
-              STAGE {result.stage} ／ {diff.label}
-            </p>
+            <h1>{endlessResult ? (result.quit ? 'ENDLESS 終了' : 'GAME OVER') : screen === 'clear' ? `STAGE ${result.stage} CLEAR!` : 'GAME OVER'}</h1>
+            {endlessResult ? (
+              <p className="diff-tag endless">ENDLESS ／ LOOP {result.loop} まで到達</p>
+            ) : (
+              <p className={`diff-tag ${diff.key}`}>
+                STAGE {result.stage} ／ {diff.label}
+              </p>
+            )}
             <p className="score">SCORE {result.score}</p>
             <p className="sub">
               {result.time.toFixed(1)} 秒 ／ BEST {result.best}
@@ -1420,7 +1508,7 @@ export default function App() {
                 拾ったものを持ってステージ2へ
               </button>
             )}
-            {stage2Lost && (
+            {stage2Lost && !endlessResult && (
               <button className="secondary" onClick={() => start(diffRef.current, 1)}>
                 ステージ1でアイテムを集める
               </button>
@@ -1429,7 +1517,9 @@ export default function App() {
               タイトルへ
             </button>
             <p className="hint">
-              {stage1Clear
+              {endlessResult
+                ? 'Enter・R でもう一度 ／ Esc でタイトルへ'
+                : stage1Clear
                 ? result.rewardChoices?.length && !result.reward
                   ? '1・2・3 で報酬を選ぶ ／ R でもう一度 ／ Esc でタイトルへ'
                   : 'Enter でステージ2へ ／ R でもう一度 ／ Esc でタイトルへ'

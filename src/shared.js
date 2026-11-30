@@ -91,6 +91,16 @@ export const DIFFICULTIES = {
   },
 }
 
+// エンドレスモード（ステージ1）：ハードの設定から始まり、ボスを倒すたびに周回して強くなる
+export const ENDLESS = {
+  ...DIFFICULTIES.hard,
+  key: 'endless',
+  label: 'ENDLESS',
+  endless: true,
+  color: '#c58bff',
+  bestKey: 'barrage-best-score-endless',
+}
+
 // 難易度に応じて値を選ぶ：lv(g, イージーの値, ノーマルの値, ハードの値)
 export function lv(g, easy, normal, hard) {
   return g.easy ? easy : g.hard ? hard : normal
