@@ -328,6 +328,8 @@ function strike(g) {
   bt.state = 'hit'
   bt.timer = 0.9
   bt.text = critical ? `クリティカル！\n${dmg} の ダメージ！` : `${dmg} の ダメージ！`
+  // 体力が半分を切った：予告していた攻撃の前に、必殺技が割り込むことを知らせる
+  if (bt.specialPending) bt.text += `\n${BOSS_NAME} が 怒った！ 必殺技が 来る…！`
 }
 
 function startEnemyTurn(g) {
@@ -534,7 +536,7 @@ export function updateBattle(g, dt, keys) {
         bt.timer = 3
         burst(g, BOSS2_POS.x, BOSS2_POS.y, '#ffd56b', 120)
       } else {
-        showMessage(bt, bt.text, 'enemy', 1.0)
+        showMessage(bt, bt.text, 'enemy', bt.specialPending ? 2.0 : 1.0)
       }
     }
   } else if (bt.state === 'win') {
