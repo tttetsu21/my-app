@@ -1217,7 +1217,9 @@ export function drawBattle(ctx, g, screen) {
     attack: 'まん中で Enter・Z・タップ！',
     enemy:
       bt.mode === 'shield'
-        ? '矢印キー・WASD・タップで 盾を向けろ（黄色は反対側に回り込む）'
+        ? g.easy
+          ? '矢印キー・WASD・タップで 盾を 矢の方向に 向けろ'
+          : '矢印キー・WASD・タップで 盾を向けろ（黄色は反対側に回り込む）'
         : bt.gravity
           ? bt.pattern === 'slam'
             ? '手が指した壁に 打ちつけられる！ 反対向きのキー（Space・タップ）で ジャンプ'

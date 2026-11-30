@@ -560,11 +560,18 @@ function drawItemCounts(ctx, g, x, y) {
   }
 }
 
-// タイトル画面に出す難易度の説明
+// タイトル画面に出す難易度の説明（ステージごと）
 const DIFF_NOTES = {
-  easy: '弾が遅く・少なめ。スコア0.5倍',
-  normal: '標準の難しさ',
-  hard: '弾が速く・多く・新しい攻撃も追加！ スコア1.5倍',
+  1: {
+    easy: '弾が遅く・少なめ。アイテムが出やすい。残機5。スコア0.5倍',
+    normal: '標準の難しさ。残機5',
+    hard: '弾が速く・多く・新しい攻撃も追加！ 残機3。スコア1.5倍',
+  },
+  2: {
+    easy: '弾が遅く・少なめ。HPとこうげきが高め。黄色い矢は出ない。スコア0.5倍',
+    normal: '標準の難しさ。黄色い矢（反対側に回り込む）が出る',
+    hard: '弾が速く・多く・ボスのHPも多い！ スコア1.5倍',
+  },
 }
 
 const STAGES = [
@@ -859,7 +866,7 @@ export default function App() {
             ) : (
               <ul className="help">
                 <li>たたかう：ゲージのまん中で止めて攻撃</li>
-                <li>アイテム：食べてHPを回復</li>
+                <li>アイテム：HP回復や、次の攻撃をクリティカルにする</li>
                 <li>相手のターン：枠の中で弾をよける</li>
                 <li>ここから始めるとアイテム・装備なし</li>
               </ul>
@@ -877,7 +884,7 @@ export default function App() {
                 </button>
               ))}
             </div>
-            <p className={`diff-note ${diff.key}`}>{DIFF_NOTES[diff.key]}</p>
+            <p className={`diff-note ${diff.key}`}>{DIFF_NOTES[stage][diff.key]}</p>
             <p className="hint">↑↓ でステージ ／ ←→ で難易度 ／ Enter・Space で開始</p>
             <button className="secondary" onClick={openCollection}>
               🏆 称号・着せ替え（{titles.size}/{TITLES.length}）
