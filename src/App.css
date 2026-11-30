@@ -486,3 +486,75 @@
   font-size: 18px;
   font-weight: 800;
 }
+
+/* ===== 隠しコマンド ===== */
+.overlay .secret-cmd {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 16px;
+  border: 1px dashed #ff8fb8;
+  border-radius: 12px;
+}
+
+.overlay .secret-cmd strong {
+  color: #ff8fb8;
+  font-size: 14px;
+}
+
+.overlay .cmd-keys {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  color: #fff;
+}
+
+.overlay .cmd-display {
+  min-width: 260px;
+  max-width: 100%;
+  padding: 10px 16px;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+}
+
+.overlay .cmd-msg {
+  margin: 0;
+  font-weight: 700;
+  color: #ffd84d;
+}
+
+.overlay .cmd-pad {
+  display: grid;
+  grid-template-columns: repeat(3, 56px);
+  grid-template-rows: repeat(3, 56px);
+  gap: 6px;
+}
+
+.overlay .cmd-pad button {
+  margin: 0;
+  padding: 0;
+  font-size: 22px;
+  border-radius: 12px;
+}
+
+.overlay .cmd-pad .cmd-z {
+  background: #ff8fb8;
+}
+
+.overlay .cmd-found {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 12px;
+  font-size: 12px;
+  color: #6a6a8a;
+}
+
+.overlay .cmd-found .got {
+  color: #ff8fb8;
+  font-weight: 700;
+}

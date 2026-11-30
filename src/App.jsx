@@ -43,6 +43,7 @@ import {
   nextScoreTitle,
 } from './titles.js'
 import { startBattle, updateBattle, drawBattle, battleKey, battlePointer } from './stage2.js'
+import { SECRETS, CMD_KEYS, keyLabel, commandText, secretFor, matchCommand, loadSecretSkins, unlockSecretSkin } from './secret.js'
 import { REWARDS, REWARD_TIERS, rollRewards, NO_PERKS, perkSummary, rewardRank, nextRank } from './rewards.js'
 
 // ===== ステージ1の設定 =====
@@ -625,7 +626,7 @@ function SkinPreview({ skin, locked }) {
   useEffect(() => {
     const ctx = ref.current.getContext('2d')
     // ロック中は黒いシルエット
-    const shown = locked ? { ...skin, color: '#2a2a4a', color2: '#2a2a4a', glow: false, rainbow: false } : skin
+    const shown = locked ? { ...skin, color: '#2a2a4a', color2: '#2a2a4a', glow: false, rainbow: false, dark: true } : skin
     let raf
     const paint = () => {
       ctx.clearRect(0, 0, 56, 56)
@@ -655,6 +656,10 @@ export default function App() {
   const [titles, setTitles] = useState(() => loadTitles()) // 獲得した称号
   const [perfects, setPerfects] = useState(() => loadPerfects()) // ノーダメージでクリアしたステージ
   const [skinKey, setSkinKey] = useState(() => loadSkin()) // 選んでいるスキン
+  const [secrets, setSecrets] = useState(() => loadSecretSkins()) // 解放した隠しキャラクター
+  const [cmd, setCmd] = useState({ keys: [], msg: '' }) // コマンド入力画面の入力中のキー
+  const cmdBufRef = useRef([])
+  const cmdBackRef = useRef('title') // コマンド入力画面から戻る先
 
   const chooseSkin = (key) => {
     if (!skinUnlocked(key, titles)) return
@@ -666,6 +671,39 @@ export default function App() {
   const openCollection = () => {
     screenRef.current = 'collection'
     setScreen('collection')
+  }
+
+  // ===== 隠しコマンド入力 =====
+  const openCommand = () => {
+    cmdBackRef.current = screenRef.current
+    cmdBufRef.current = []
+    setCmd({ keys: [], msg: '' })
+    screenRef.current = 'command'
+    setScreen('command')
+  }
+  const closeCommand = () => {
+    screenRef.current = cmdBackRef.current
+    setScreen(cmdBackRef.current)
+  }
+  const inputCommand = (k) => {
+    const buf = [...cmdBufRef.current, k].slice(-12)
+    const hit = matchCommand(buf)
+    if (hit) {
+      // コマンド成功：隠しキャラクターを解放して、そのまま自機にする
+      setSecrets(unlockSecretSkin(hit.skin))
+      saveSkin(hit.skin)
+      setSkinKey(hit.skin)
+      if (gameRef.current) gameRef.current.skin = SKINS[hit.skin]
+      cmdBufRef.current = []
+      setCmd({ keys: [], msg: `🐰 隠しキャラクター「${SKINS[hit.skin].name}」になった！` })
+      return
+    }
+    cmdBufRef.current = buf
+    setCmd({ keys: buf, msg: '' })
+  }
+  const clearCommand = () => {
+    cmdBufRef.current = []
+    setCmd({ keys: [], msg: '' })
   }
 
   // 難易度・ステージの選択（ゲームループからも読めるように ref にも入れておく）
@@ -803,10 +841,18 @@ export default function App() {
         } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
           setStage(e.key === 'ArrowUp' ? 1 : 2)
         } else if (e.key === 'c' || e.key === 'C') openCollection()
+        else if (e.key === 'k' || e.key === 'K') openCommand()
         return
       }
       if (scr === 'collection') {
         if (e.key === 'Escape' || e.key === 'Enter') toTitle()
+        return
+      }
+      if (scr === 'command') {
+        const k = normalize(e.key)
+        if (CMD_KEYS.includes(k)) inputCommand(k)
+        else if (e.key === 'Backspace') clearCommand()
+        else if (e.key === 'Escape' || e.key === 'Enter') closeCommand()
         return
       }
       if (scr !== 'playing') {
@@ -949,6 +995,43 @@ export default function App() {
             <button className="secondary" onClick={openCollection}>
               🏆 称号・着せ替え（{titles.size}/{TITLES.length}）
             </button>
+            <button className="secondary" onClick={openCommand}>
+              🔑 コマンド入力（K）
+            </button>
+          </div>
+        )}
+
+        {screen === 'command' && (
+          <div className="overlay command">
+            <h2>🔑 コマンド入力</h2>
+            <p className="sub">ステージをクリアすると 隠しコマンドが 出てくるよ</p>
+            <div className="cmd-display">{cmd.keys.length ? cmd.keys.map(keyLabel).join(' ') : '　'}</div>
+            {cmd.msg && <p className="cmd-msg">{cmd.msg}</p>}
+            <div className="cmd-pad">
+              <span />
+              <button onClick={() => inputCommand('ArrowUp')}>↑</button>
+              <span />
+              <button onClick={() => inputCommand('ArrowLeft')}>←</button>
+              <button className="cmd-z" onClick={() => inputCommand('z')}>
+                Z
+              </button>
+              <button onClick={() => inputCommand('ArrowRight')}>→</button>
+              <span />
+              <button onClick={() => inputCommand('ArrowDown')}>↓</button>
+              <span />
+            </div>
+            <div className="cmd-found">
+              {SECRETS.map((s) => (
+                <span key={s.skin} className={secrets.has(s.skin) ? 'got' : ''}>
+                  {secrets.has(s.skin) ? SKINS[s.skin].name : '？？？'}
+                </span>
+              ))}
+            </div>
+            <button className="secondary" onClick={clearCommand}>
+              入力を消す
+            </button>
+            <button onClick={closeCommand}>もどる</button>
+            <p className="hint">↑↓←→ と Z で入力 ／ Backspace で消す ／ Esc でもどる</p>
           </div>
         )}
 
@@ -959,18 +1042,24 @@ export default function App() {
               {Object.values(SKINS).map((skin) => {
                 const unlocked = skinUnlocked(skin.key, titles)
                 const title = TITLES.find((t) => t.skin === skin.key)
+                const secret = SECRETS.find((s) => s.skin === skin.key)
+                const how = title
+                  ? `称号「${title.name}」で解放`
+                  : secret
+                    ? `ステージ${secret.stage}を ${DIFFICULTIES[secret.diff].label} でクリアすると出る隠しコマンドで解放`
+                    : ''
                 return (
                   <button
                     key={skin.key}
                     className={`skin-card${skinKey === skin.key ? ' selected' : ''}${unlocked ? '' : ' locked'}`}
                     onClick={() => chooseSkin(skin.key)}
-                    title={unlocked ? skin.name : `称号「${title.name}」で解放`}
+                    title={unlocked ? skin.name : how}
                   >
                     <SkinPreview skin={skin} locked={!unlocked} />
                     <span className="skin-name" style={{ color: TIER_COLORS[skin.tier] ?? '#ffffff' }}>
                       {unlocked ? skin.name : '？？？'}
                     </span>
-                    <span className="skin-stars">{skin.tier ? '★'.repeat(skin.tier) : 'はじめから'}</span>
+                    <span className="skin-stars">{skin.secret ? '隠し' : skin.tier ? '★'.repeat(skin.tier) : 'はじめから'}</span>
                   </button>
                 )
               })}
@@ -1016,6 +1105,20 @@ export default function App() {
                 {result.clearBonus.time > 0 && ` ／ タイムボーナス +${result.clearBonus.time.toLocaleString()}`}
               </p>
             )}
+            {screen === 'clear' &&
+              (() => {
+                const s = secretFor(result.stage, diff.key)
+                if (!s) return null
+                return (
+                  <div className="secret-cmd">
+                    <strong>🔑 隠しコマンド出現！</strong>
+                    <span className="cmd-keys">{commandText(s.keys)}</span>
+                    <button className="secondary" onClick={openCommand}>
+                      {secrets.has(s.skin) ? `入力する（${SKINS[s.skin].name} 解放ずみ）` : 'コマンドを入力する'}
+                    </button>
+                  </div>
+                )
+              })()}
             {result.perfect && (
               <p className="perfect-badge">
                 👑 ノーダメージクリア！{result.newPerfect && <span className="new"> NEW</span>}

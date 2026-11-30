@@ -2,6 +2,7 @@
 // 称号はステージクリアや特別な条件で手に入り、その称号に対応するスキンが解放される
 // 称号の難しさ（tier：★1〜★4）が高いほど、レアで派手なスキンになる
 import { SKINS } from './shared.js'
+import { loadSecretSkins } from './secret.js'
 
 const TITLES_KEY = 'kanadoo-titles'
 const SKIN_KEY = 'kanadoo-skin'
@@ -174,6 +175,7 @@ function saveTitles(set) {
 // スキンが使えるか（default は最初から使える）
 export function skinUnlocked(skinKey, titles) {
   if (skinKey === 'default') return true
+  if (SKINS[skinKey]?.secret) return loadSecretSkins().has(skinKey) // 隠しキャラクターはコマンドで解放
   const t = TITLES.find((x) => x.skin === skinKey)
   return !!t && titles.has(t.key)
 }
