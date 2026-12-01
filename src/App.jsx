@@ -411,7 +411,7 @@ function nextLoop(g) {
 const ARM_SPEED = 420
 const ARM_R = 16 // 敵弾を消す範囲
 const ARM_DMG = 15 // ボスに当たったときのダメージ
-const ZIGZAG_W = 45 // 左腕のジグザグの振れ幅（px）
+const ZIGZAG_W = 90 // 左腕のジグザグの振れ幅（px）
 const ZIGZAG_T = 0.45 // 左腕のジグザグ1往復の秒数
 
 function updateArms(g, dt, interval) {
@@ -421,11 +421,13 @@ function updateArms(g, dt, interval) {
   g.armT = (g.armT ?? interval) - dt
   if (g.armT <= 0) {
     g.armT = interval
-    g.armSide = -(g.armSide ?? 1) // 左右の腕を交互に飛ばす
-    const x = p.x + g.armSide * 12
-    const y = p.y - 10
-    // bx, by：まっすぐボスへ向かう中心の位置（左腕はここから左右にジグザグにずれる）
-    g.arms.push({ x, y, bx: x, by: y, vx: 0, vy: -ARM_SPEED, rot: 0, side: g.armSide, t: 0 })
+    // 右腕（-1）と左腕（1）を同時に飛ばす
+    for (const side of [-1, 1]) {
+      const x = p.x + side * 12
+      const y = p.y - 10
+      // bx, by：まっすぐボスへ向かう中心の位置（左腕はここから左右にジグザグにずれる）
+      g.arms.push({ x, y, bx: x, by: y, vx: 0, vy: -ARM_SPEED, rot: 0, side, t: 0 })
+    }
     burst(g, p.x, p.y - 10, '#ffffff', 8)
   }
   for (const a of g.arms) {
@@ -445,7 +447,7 @@ function updateArms(g, dt, interval) {
     if (a.side > 0) {
       const ph = (a.t / ZIGZAG_T) % 1
       const tri = ph < 0.25 ? ph * 4 : ph < 0.75 ? 2 - ph * 4 : ph * 4 - 4
-      const near = Math.min(1, Math.hypot(b.x - a.bx, b.y - a.by) / 120)
+      const near = Math.min(1, Math.hypot(b.x - a.bx, b.y - a.by) / 180)
       off = tri * ZIGZAG_W * near
     }
     a.x = a.bx - Math.sin(ang) * off
