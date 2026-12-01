@@ -7,6 +7,14 @@ import usagiGoldUrl from './assets/secret/usagi_gold.png'
 import usagiPinkUrl from './assets/secret/usagi_pink.png'
 import usagiPurpleUrl from './assets/secret/usagi_purple.png'
 import usagiMachoUrl from './assets/secret/usagi_macho.png'
+import usagiDiamondUrl from './assets/secret/usagi_diamond.png'
+import usagiRainbowUrl from './assets/secret/usagi_rainbow.png'
+import springUrl from './assets/secret/season_spring.png'
+import summerUrl from './assets/secret/season_summer.png'
+import autumnUrl from './assets/secret/season_autumn.png'
+import winterUrl from './assets/secret/season_winter.png'
+import armLeftUrl from './assets/secret/arm_left.png'
+import armRightUrl from './assets/secret/arm_right.png'
 
 // ===== 画面の大きさ =====
 export const W = 480
@@ -34,7 +42,15 @@ const SECRET_IMGS = {
   usagiPink: loadImg(usagiPinkUrl),
   usagiPurple: loadImg(usagiPurpleUrl),
   usagiMacho: loadImg(usagiMachoUrl),
+  usagiDiamond: loadImg(usagiDiamondUrl),
+  usagiRainbow: loadImg(usagiRainbowUrl),
+  spring: loadImg(springUrl),
+  summer: loadImg(summerUrl),
+  autumn: loadImg(autumnUrl),
+  winter: loadImg(winterUrl),
 }
+// レインボーがステージ1で飛ばす片腕（-1：画面の左から＝キャラの右腕 / 1：画面の右から＝キャラの左腕）
+export const ARM_IMGS = { [-1]: loadImg(armRightUrl), 1: loadImg(armLeftUrl) }
 export const HAND_SIZE = 46
 
 // 画像が描ける状態か
@@ -279,14 +295,14 @@ export const SKINS = {
   clap: { key: 'clap', name: 'ハンドクラップ', tier: 3, shape: 'clap', color: '#ff8fb8', color2: '#fff6e0', glow: true, trail: true },
   // ★4：虹色・金色に輝く伝説のスキン
   //   レインボー … fx1.arm：この秒数ごとにホーミングする片腕を飛ばす / fx.shieldStart：最初に持っているシールドの数
-  rainbow: { key: 'rainbow', name: 'レインボー', tier: 4, shape: 'star', color: '#ffffff', glow: true, trail: true, rainbow: true, fx1: { arm: 5 }, fx1Text: '5秒ごとに ボスを追いかける片腕を飛ばす（弾を消しながら進む）', fx: { shieldStart: 1 }, fxText: 'シールド1枚で始まり ダメージを1回無効。よけきると シールド+1' },
+  rainbow: { key: 'rainbow', name: 'レインボー', tier: 4, img: 'usagiRainbow', size: 44, shape: 'star', color: '#ffffff', glow: true, trail: true, rainbow: true, fx1: { arm: 5 }, fx1Text: '5秒ごとに ボスを追いかける片腕を飛ばす（弾を消しながら進む）', fx: { shieldStart: 1 }, fxText: 'シールド1枚で始まり ダメージを1回無効。よけきると シールド+1' },
   phoenix: { key: 'phoenix', name: 'フェニックス', tier: 4, shape: 'phoenix', color: '#ffd84d', color2: '#ff6b3d', glow: true, trail: true },
   // スコアで手に入るスキン：ブロンズ → シルバー → ゴールド → ダイヤモンド
   bronze: { key: 'bronze', name: 'ブロンズ', tier: 1, shape: 'arrow', color: '#d08a4a' },
   silver: { key: 'silver', name: 'シルバー', tier: 2, shape: 'delta', color: '#e6e6f0', color2: '#8f96b3' },
   gold: { key: 'gold', name: 'ゴールド', tier: 3, shape: 'wing', color: '#ffd84d', color2: '#fff3a0', glow: true, trail: true },
   //   ダイヤモンド … fx1.equipOnly：アイテムの代わりに装備が落ちる / fx.damageMul：被ダメージ倍率 / fx.atkDouble：こうげき+10したあと2倍
-  diamond: { key: 'diamond', name: 'ダイヤモンド', tier: 4, shape: 'gem', color: '#bff6ff', color2: '#ffffff', glow: true, trail: true, fx1: { equipOnly: true }, fx1Text: '回復アイテムの代わりに 装備しか落ちない', fx: { damageMul: 2, atkDouble: true }, fxText: '被ダメージ2倍・こうげき+10したあと2倍' },
+  diamond: { key: 'diamond', name: 'ダイヤモンド', tier: 4, img: 'usagiDiamond', size: 44, shape: 'gem', color: '#bff6ff', color2: '#ffffff', glow: true, trail: true, fx1: { equipOnly: true }, fx1Text: '回復アイテムの代わりに 装備しか落ちない', fx: { damageMul: 2, atkDouble: true }, fxText: '被ダメージ2倍・こうげき+10したあと2倍' },
   // 隠しキャラクター（隠しコマンドで解放。secret.js を参照）。img は画像、size は高さ
   // fx1：ステージ1で効く特殊効果 / fx1Text：その説明
   //   homing：ショットが追いかける / magnet：アイテム吸いよせ / phaseGuard：フェーズを乗り切るたびに攻撃を1回無効にするガード+1
@@ -305,10 +321,10 @@ export const SKINS = {
   //         autumn：アイテムのドロップ率2倍＋15秒ごとにアイテム / winter：被弾すると50%で装備のレア度+1
   //   fx  … missHeal：攻撃ミスで最大HPのこの割合だけ回復 / hpAtk：HPのこの割合だけ攻撃力アップ
   //         itemAgain：アイテムを使ってももう1回動ける / freeze：攻撃時この確率で敵を凍結（敵のターンをとばす）
-  spring: { key: 'spring', name: '春', tier: 3, shape: 'wing', color: '#ffb3d1', color2: '#b8ffb0', glow: true, trail: true, fx1: { spring: true }, fx1Text: '高レアのアイテム・装備が出やすい（おにぎり・★1装備が出ない）', fx: { missHeal: 0.5 }, fxText: '攻撃をミスすると 最大HPの50%回復' },
-  summer: { key: 'summer', name: '夏', tier: 3, shape: 'delta', color: '#ffd84d', color2: '#3dc8ff', glow: true, trail: true, fx1: { stackEquip: true }, fx1Text: '同じ装備を 重ねて持てる（×n）', fx: { hpAtk: 0.2 }, fxText: '今のHPの20%分 こうげきアップ' },
-  autumn: { key: 'autumn', name: '秋', tier: 3, shape: 'wing', color: '#ff8a3d', color2: '#ffd56b', glow: true, trail: true, fx1: { autumn: 15 }, fx1Text: 'アイテムのドロップ率2倍＋15秒ごとにアイテム', fx: { itemAgain: true }, fxText: 'アイテムを使っても もう1回動ける' },
-  winter: { key: 'winter', name: '冬', tier: 3, shape: 'gem', color: '#d8f6ff', color2: '#7fb8ff', glow: true, trail: true, fx1: { winter: 0.5 }, fx1Text: '被弾すると 50%で 武器か防具の レア度+1', fx: { freeze: 0.25 }, fxText: '攻撃時 25%で 敵を凍結（相手のターンをとばす）' },
+  spring: { key: 'spring', name: '春', tier: 3, img: 'spring', size: 38, shape: 'wing', color: '#ffb3d1', color2: '#b8ffb0', glow: true, trail: true, fx1: { spring: true }, fx1Text: '高レアのアイテム・装備が出やすい（おにぎり・★1装備が出ない）', fx: { missHeal: 0.5 }, fxText: '攻撃をミスすると 最大HPの50%回復' },
+  summer: { key: 'summer', name: '夏', tier: 3, img: 'summer', size: 36, shape: 'delta', color: '#ffd84d', color2: '#3dc8ff', glow: true, trail: true, fx1: { stackEquip: true }, fx1Text: '同じ装備を 重ねて持てる（×n）', fx: { hpAtk: 0.2 }, fxText: '今のHPの20%分 こうげきアップ' },
+  autumn: { key: 'autumn', name: '秋', tier: 3, img: 'autumn', size: 34, shape: 'wing', color: '#ff8a3d', color2: '#ffd56b', glow: true, trail: true, fx1: { autumn: 15 }, fx1Text: 'アイテムのドロップ率2倍＋15秒ごとにアイテム', fx: { itemAgain: true }, fxText: 'アイテムを使っても もう1回動ける' },
+  winter: { key: 'winter', name: '冬', tier: 3, img: 'winter', size: 38, shape: 'gem', color: '#d8f6ff', color2: '#7fb8ff', glow: true, trail: true, fx1: { winter: 0.5 }, fx1Text: '被弾すると 50%で 武器か防具の レア度+1', fx: { freeze: 0.25 }, fxText: '攻撃時 25%で 敵を凍結（相手のターンをとばす）' },
   usagiMacho: { key: 'usagiMacho', name: 'むきおかうさぎ', tier: 4, secret: true, img: 'usagiMacho', size: 44, color: '#ffc8ec', color2: '#ffffff', glow: true, trail: true, fx: { atk: 20, damageCut: 0.5 }, fxText: 'こうげき+20・被ダメージ50%カット', fx1: { dodgeLife: 20, damageCut: 0.5 }, fx1Text: '被弾せずに 20秒 よけ続けるたび 残機+1・被弾しても 残機は半分だけ減る' },
 }
 

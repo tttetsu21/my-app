@@ -6,6 +6,7 @@ import {
   H,
   BOSS_SIZE,
   HAND_SIZE,
+  ARM_IMGS,
   bossImg,
   handImg,
   ready,
@@ -767,9 +768,12 @@ function draw(ctx, g, screen) {
     ctx.shadowColor = `hsl(${(a.t * 400) % 360},100%,65%)`
     ctx.shadowBlur = 14
     ctx.rotate(a.rot)
-    ctx.scale(a.side, 1)
-    if (ready(handImg)) ctx.drawImage(handImg, -HAND_SIZE / 2, -HAND_SIZE / 2, HAND_SIZE, HAND_SIZE)
-    else {
+    const armImg = ARM_IMGS[a.side]
+    if (ready(armImg)) {
+      const h = 40
+      const w = (h * armImg.naturalWidth) / armImg.naturalHeight
+      ctx.drawImage(armImg, -w / 2, -h / 2, w, h)
+    } else {
       ctx.fillStyle = '#ffffff'
       ctx.beginPath()
       ctx.arc(0, 0, ARM_R, 0, Math.PI * 2)
