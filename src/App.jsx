@@ -411,6 +411,8 @@ function nextLoop(g) {
 const ARM_SPEED = 420
 const ARM_R = 16 // 敵弾を消す範囲
 const ARM_DMG = 15 // ボスに当たったときのダメージ
+const ZIGZAG_W = 45 // 左腕のジグザグの振れ幅（px）
+const ZIGZAG_T = 0.45 // 左腕のジグザグ1往復の秒数
 
 function updateArms(g, dt, interval) {
   const b = g.boss
@@ -420,20 +422,34 @@ function updateArms(g, dt, interval) {
   if (g.armT <= 0) {
     g.armT = interval
     g.armSide = -(g.armSide ?? 1) // 左右の腕を交互に飛ばす
-    g.arms.push({ x: p.x + g.armSide * 12, y: p.y - 10, vx: 0, vy: -ARM_SPEED, rot: 0, side: g.armSide, t: 0 })
+    const x = p.x + g.armSide * 12
+    const y = p.y - 10
+    // bx, by：まっすぐボスへ向かう中心の位置（左腕はここから左右にジグザグにずれる）
+    g.arms.push({ x, y, bx: x, by: y, vx: 0, vy: -ARM_SPEED, rot: 0, side: g.armSide, t: 0 })
     burst(g, p.x, p.y - 10, '#ffffff', 8)
   }
   for (const a of g.arms) {
     a.t += dt
     // ボスの方へ向きを変える（1秒に最大6ラジアン）
     const cur = Math.atan2(a.vy, a.vx)
-    let diff = Math.atan2(b.y - a.y, b.x - a.x) - cur
+    let diff = Math.atan2(b.y - a.by, b.x - a.bx) - cur
     diff = Math.atan2(Math.sin(diff), Math.cos(diff))
     const ang = cur + Math.max(-6 * dt, Math.min(6 * dt, diff))
     a.vx = Math.cos(ang) * ARM_SPEED
     a.vy = Math.sin(ang) * ARM_SPEED
-    a.x += a.vx * dt
-    a.y += a.vy * dt
+    a.bx += a.vx * dt
+    a.by += a.vy * dt
+    // 右腕（画面の左から出る）はそのまま、左腕（画面の右から出る）は進む向きと直角にジグザグ
+    // 三角波：ZIGZAG_T 秒で 左右に ZIGZAG_W px ずつ振れる（ボスの近くでは振れ幅を小さくして当てやすく）
+    let off = 0
+    if (a.side > 0) {
+      const ph = (a.t / ZIGZAG_T) % 1
+      const tri = ph < 0.25 ? ph * 4 : ph < 0.75 ? 2 - ph * 4 : ph * 4 - 4
+      const near = Math.min(1, Math.hypot(b.x - a.bx, b.y - a.by) / 120)
+      off = tri * ZIGZAG_W * near
+    }
+    a.x = a.bx - Math.sin(ang) * off
+    a.y = a.by + Math.cos(ang) * off
     a.rot += a.side * 14 * dt
     // 通り道の敵弾を消す
     for (const e of g.bullets) {
