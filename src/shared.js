@@ -290,7 +290,7 @@ export const SKINS = {
   // 隠しキャラクター（隠しコマンドで解放。secret.js を参照）。img は画像、size は高さ
   // fx1：ステージ1で効く特殊効果 / fx1Text：その説明
   //   homing：ショットが追いかける / magnet：アイテム吸いよせ / phaseGuard：ノーダメでフェーズ突破すると無敵（秒）
-  //   bomb：ボムの数（ボムも落ちてくる）/ shields：左右のシールド / graze：弾をこの回数かすめると残機+1
+  //   bomb：ボムの数（ボムも落ちてくる）/ shields：左右のシールド / dodgeLife：被弾せずにこの秒数よけ続けるたびに残機+1
   // fx：ステージ2で効く特殊効果 / fxText：その説明
   //   dodgeHeal：敵の攻撃をノーダメージでよけきるとHP回復 / hp・atk：基礎HP・攻撃力アップ
   //   poison：攻撃するたびに毒（1つにつき毎ターンこのダメージ。重ねがけできる）
@@ -309,7 +309,7 @@ export const SKINS = {
   summer: { key: 'summer', name: '夏', tier: 3, shape: 'delta', color: '#ffd84d', color2: '#3dc8ff', glow: true, trail: true, fx1: { stackEquip: true }, fx1Text: '同じ装備を 重ねて持てる（×n）', fx: { hpAtk: 0.2 }, fxText: '今のHPの20%分 こうげきアップ' },
   autumn: { key: 'autumn', name: '秋', tier: 3, shape: 'wing', color: '#ff8a3d', color2: '#ffd56b', glow: true, trail: true, fx1: { autumn: 15 }, fx1Text: 'アイテムのドロップ率2倍＋15秒ごとにアイテム', fx: { itemAgain: true }, fxText: 'アイテムを使っても もう1回動ける' },
   winter: { key: 'winter', name: '冬', tier: 3, shape: 'gem', color: '#d8f6ff', color2: '#7fb8ff', glow: true, trail: true, fx1: { winter: 0.5 }, fx1Text: '被弾すると 50%で 武器か防具の レア度+1', fx: { freeze: 0.25 }, fxText: '攻撃時 25%で 敵を凍結（相手のターンをとばす）' },
-  usagiMacho: { key: 'usagiMacho', name: 'むきおかうさぎ', tier: 4, secret: true, img: 'usagiMacho', size: 44, color: '#ffc8ec', color2: '#ffffff', glow: true, trail: true, fx: { atk: 20, damageCut: 0.5 }, fxText: 'こうげき+20・被ダメージ50%カット', fx1: { graze: 80, damageCut: 0.5 }, fx1Text: '弾を80回 かすめるたび 残機+1・被弾しても 残機は半分だけ減る' },
+  usagiMacho: { key: 'usagiMacho', name: 'むきおかうさぎ', tier: 4, secret: true, img: 'usagiMacho', size: 44, color: '#ffc8ec', color2: '#ffffff', glow: true, trail: true, fx: { atk: 20, damageCut: 0.5 }, fxText: 'こうげき+20・被ダメージ50%カット', fx1: { dodgeLife: 20, damageCut: 0.5 }, fx1Text: '被弾せずに 20秒 よけ続けるたび 残機+1・被弾しても 残機は半分だけ減る' },
 }
 
 // スキンの今の色（虹色は時間で変わる）

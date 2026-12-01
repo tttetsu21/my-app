@@ -460,7 +460,6 @@ const BOMB_MAX = 5
 const BOMB_DROP = 0.003 // 毒：ボスに弾を当てたときボムが落ちる確率
 const SHIELD_OFF = 17 // 金：シールドの位置（自機の左右）
 const SHIELD_R = 8
-const GRAZE_R = 18 // むきおか：かすったと数えるきょり（当たり判定の外側）
 const BOMB_RECT = { x: 12, y: 50, w: 130, h: 22 } // ボム表示（タップで使える）
 
 // ボム：画面の弾をすべて消し、ボスにダメージ。少しのあいだ無敵
@@ -659,18 +658,14 @@ function update(g, dt, keys) {
     g.bullets = g.bullets.filter((e) => !e.dead)
   }
 
-  // むきおかうさぎ：弾を近くでかすめた回数を数え、一定回数ごとに残機+1
-  if (fx1.graze) {
-    for (const e of g.bullets) {
-      if (!e.grazed && Math.hypot(e.x - p.x, e.y - p.y) < e.r + p.r + GRAZE_R) {
-        e.grazed = true
-        g.graze = (g.graze ?? 0) + 1
-        if (g.graze % fx1.graze === 0) {
-          g.lives += 1
-          popup(g, p.x, p.y - 24, '1UP!', '#ffc8ec')
-          burst(g, p.x, p.y, '#ffc8ec', 30)
-        }
-      }
+  // むきおかうさぎ：被弾せずに一定時間よけ続けるたびに残機+1（被弾するとカウントは0から）
+  if (fx1.dodgeLife && !pr) {
+    g.dodgeT = (g.dodgeT ?? 0) + dt
+    if (g.dodgeT >= fx1.dodgeLife) {
+      g.dodgeT = 0
+      g.lives += 1
+      popup(g, p.x, p.y - 24, '1UP!', '#ffc8ec')
+      burst(g, p.x, p.y, '#ffc8ec', 30)
     }
   }
 
@@ -691,6 +686,7 @@ function update(g, dt, keys) {
         // むきおかうさぎ：被弾しても残機は半分だけ減る
         g.lives -= 1 - (fx1.damageCut ?? 0)
         g.stats.missed = true
+        g.dodgeT = 0
         g.phaseHit = true
         burst(g, p.x, p.y, '#ffffff', 40)
         if (fx1.winter && Math.random() < fx1.winter) winterUpgrade(g)
@@ -878,9 +874,9 @@ function draw(ctx, g, screen) {
       ctx.fillStyle = '#ff9a3c'
       ctx.fillText(`BOMB ${'●'.repeat(g.bombs ?? 0) || '-'}（X）`, BOMB_RECT.x + 8, BOMB_RECT.y + 16)
     }
-    if (fx1.graze) {
+    if (fx1.dodgeLife && !g.practice) {
       ctx.fillStyle = '#ffc8ec'
-      ctx.fillText(`かすり ${(g.graze ?? 0) % fx1.graze}/${fx1.graze}`, 20, fx1.bomb ? 84 : 62)
+      ctx.fillText(`よけ ${Math.floor(g.dodgeT ?? 0)}/${fx1.dodgeLife}秒`, 20, fx1.bomb ? 84 : 62)
     }
     ctx.fillStyle = '#ffffff'
     ctx.textAlign = 'right'
