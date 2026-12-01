@@ -47,6 +47,7 @@ import {
   saveSkin,
   skinUnlocked,
   checkTitles,
+  checkRewardTitles,
   nextScoreTitle,
 } from './titles.js'
 import { startBattle, updateBattle, drawBattle, battleKey, battlePointer, PRACTICE2, startPractice2 } from './stage2.js'
@@ -1120,7 +1121,10 @@ export default function App() {
     if (!key) return
     const s = { items: { ...res.items }, equips: { ...res.equips }, perks: { ...res.perks } }
     const msg = REWARDS[key].apply(s, res.rewardRank)
-    const next = { ...res, ...s, reward: key, rewardMsg: msg }
+    // 報酬で装備が強くなって条件を満たす称号もある
+    const earned = checkRewardTitles({ stage: 1, skin: res.skin, equips: s.equips })
+    if (earned.length) setTitles(loadTitles())
+    const next = { ...res, ...s, reward: key, rewardMsg: msg, newTitles: [...res.newTitles, ...earned] }
     resultRef.current = next
     setResult(next)
   }
@@ -1206,6 +1210,7 @@ export default function App() {
             endless: g.endless,
             loop: g.loop,
             quit: !!g.quitReq,
+            skin: g.skin, // 遊んだときの着せ替え（報酬のあとの称号判定用）
           }
           // ステージ1クリア：報酬の三択（スコアが高いほど良い報酬が出やすい）
           if (g.stage === 1 && end === 'clear') {

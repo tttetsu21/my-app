@@ -1,7 +1,7 @@
 // ===== 称号と着せ替え（スキン）のアンロック =====
 // 称号はステージクリアや特別な条件で手に入り、その称号に対応するスキンが解放される
 // 称号の難しさ（tier：★1〜★4）が高いほど、レアで派手なスキンになる
-import { SKINS } from './shared.js'
+import { SKINS, equipStars } from './shared.js'
 import { loadSecretSkins } from './secret.js'
 
 const TITLES_KEY = 'kanadoo-titles'
@@ -141,16 +141,17 @@ export const TITLES = [
     name: '夏の陽ざし',
     tier: 3,
     skin: 'summer',
-    cond: '「まつおかうさぎ」で ノーマル以上のステージ2を ノーミス（HPが一度も減らない）でクリアする',
-    check: (g, end) => withSkin(g, 'usagiPink') && g.stage === 2 && end === 'clear' && !g.easy && g.battle.minHp >= g.battle.maxHp,
+    cond: '「まつおかうさぎ」で ノーマル以上のステージ2を HP満タンでクリアする',
+    check: (g, end) => withSkin(g, 'usagiPink') && g.stage === 2 && end === 'clear' && !g.easy && g.battle.hp >= g.battle.maxHp,
   },
   {
     key: 'autumn',
     name: '実りの秋',
     tier: 3,
     skin: 'autumn',
-    cond: '「まつおかうさぎ」で ステージ1（どの難易度でもOK）で スコア 100,000 点以上',
-    check: (g) => withSkin(g, 'usagiPink') && g.stage === 1 && g.score >= 100000,
+    cond: '「まつおかうさぎ」で ステージ1（どの難易度でもOK）で 武器と防具を 両方★4にする（クリア報酬でもOK）',
+    reward: true, // クリア報酬を選んだあとにも調べる
+    check: (g) => withSkin(g, 'usagiPink') && g.stage === 1 && bothLegend(g.equips),
   },
   {
     key: 'winter',
@@ -178,6 +179,11 @@ export const TITLES = [
     check: (g, end) => withSkin(g, 'usagiMacho') && g.stage === 2 && end === 'clear' && g.hard && g.battle.itemsUsed === 0,
   },
 ]
+
+// 武器と防具が両方★4か
+function bothLegend(equips) {
+  return ['weapon', 'armor'].every((s) => equips?.[s] && equipStars(equips[s]) >= 4)
+}
 
 // そのスキン（着せ替え）で遊んでいるか
 function withSkin(g, key) {
@@ -255,6 +261,18 @@ export function saveSkin(key) {
 }
 
 // ステージが終わったときに呼ぶ。新しく手に入れた称号を返して保存する
+// ステージ1のクリア報酬を選んだあとに調べる称号（reward: true のものだけ）
+// g の代わりに { stage, skin, equips } を渡す
+export function checkRewardTitles(state) {
+  const owned = loadTitles()
+  const earned = TITLES.filter((t) => t.reward && !owned.has(t.key) && t.check(state, 'clear'))
+  if (earned.length) {
+    for (const t of earned) owned.add(t.key)
+    saveTitles(owned)
+  }
+  return earned
+}
+
 export function checkTitles(g, end) {
   const owned = loadTitles()
   const earned = TITLES.filter((t) => !owned.has(t.key) && t.check(g, end))
