@@ -289,7 +289,7 @@ export const SKINS = {
   diamond: { key: 'diamond', name: 'ダイヤモンド', tier: 4, shape: 'gem', color: '#bff6ff', color2: '#ffffff', glow: true, trail: true, fx1: { equipOnly: true }, fx1Text: '回復アイテムの代わりに 装備しか落ちない', fx: { damageMul: 2, atkDouble: true }, fxText: '被ダメージ2倍・こうげき+10したあと2倍' },
   // 隠しキャラクター（隠しコマンドで解放。secret.js を参照）。img は画像、size は高さ
   // fx1：ステージ1で効く特殊効果 / fx1Text：その説明
-  //   homing：ショットが追いかける / magnet：アイテム吸いよせ / phaseGuard：ノーダメでフェーズ突破すると無敵（秒）
+  //   homing：ショットが追いかける / magnet：アイテム吸いよせ / phaseGuard：フェーズを乗り切るたびに攻撃を1回無効にするガード+1
   //   bomb：ボムの数（ボムも落ちてくる）/ shields：左右のシールド / dodgeLife：被弾せずにこの秒数よけ続けるたびに残機+1
   // fx：ステージ2で効く特殊効果 / fxText：その説明
   //   dodgeHeal：敵の攻撃をノーダメージでよけきるとHP回復 / hp・atk：基礎HP・攻撃力アップ
@@ -297,7 +297,7 @@ export const SKINS = {
   //   extraTurn：前の敵ターンをノーダメージでよけきると、自分の行動がもう1回
   usagiCyan: { key: 'usagiCyan', name: '水色まつおかうさぎ', tier: 1, secret: true, img: 'usagiCyan', size: 34, color: '#7ff6ff', fx: { dodgeHeal: 2 }, fxText: '攻撃を よけきると HP+2', fx1: { homing: true }, fx1Text: 'ショットが ボスを追いかける' },
   usagiGreen: { key: 'usagiGreen', name: '緑まつおかうさぎ', tier: 1, secret: true, img: 'usagiGreen', size: 34, color: '#8fffc4', fx: { dodgeHeal: 5 }, fxText: '攻撃を よけきると HP+5', fx1: { magnet: true }, fx1Text: 'アイテムを 吸いよせる（範囲UP）' },
-  usagiPink: { key: 'usagiPink', name: 'まつおかうさぎ', tier: 2, secret: true, img: 'usagiPink', size: 34, color: '#ffd6f0', fx: { hp: 10, atk: 5 }, fxText: '基礎HP+10・こうげき+5', fx1: { phaseGuard: 3 }, fx1Text: 'ノーダメで フェーズ突破 → 3秒無敵' },
+  usagiPink: { key: 'usagiPink', name: 'まつおかうさぎ', tier: 2, secret: true, img: 'usagiPink', size: 34, color: '#ffd6f0', fx: { hp: 10, atk: 5 }, fxText: '基礎HP+10・こうげき+5', fx1: { phaseGuard: true }, fx1Text: 'フェーズを 乗り切るたびに 攻撃を1回 無効化（ためておける）' },
   usagiPurple: { key: 'usagiPurple', name: 'まつおか毒うさぎ', tier: 2, secret: true, img: 'usagiPurple', size: 34, color: '#a86bff', fx: { poison: 4 }, fxText: '攻撃するたび 毒（毎ターン4ダメージ・重ねがけ可）', fx1: { bomb: 2 }, fx1Text: 'ボム2個＋ボムが落ちてくる（Xで使う）' },
   usagiGold: { key: 'usagiGold', name: '金まつおかうさぎ', tier: 3, secret: true, img: 'usagiGold', size: 36, color: '#ffd84d', glow: true, trail: true, fx: { extraTurn: true }, fxText: 'ノーダメージで よけきると 次は2回行動', fx1: { shields: true }, fx1Text: '体の左右に 弾を防ぐシールド' },
   // 四季のキャラクター（「まつおかうさぎ」で遊んで手に入る称号で解放。titles.js を参照）

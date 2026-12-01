@@ -399,7 +399,7 @@ function nextLoop(g) {
   b.handCd = 2
   b.fire = b.fire2 = b.fire3 = 1
   g.banner = 2.5
-  g.phaseHit = false
+  if (g.skin?.fx1?.phaseGuard) addGuard(g)
   p.invuln = Math.max(p.invuln, 2.5)
   if (g.lives < ENDLESS_LIFE_MAX) g.lives += 1
   popup(g, W / 2, H / 2 - 40, `LOOP ${g.loop}！ +${Math.round(bonus * scoreRate(g))}  1UP`, '#c58bff')
@@ -452,6 +452,14 @@ function updateArms(g, dt, interval) {
   }
   g.bullets = g.bullets.filter((e) => !e.dead)
   g.arms = g.arms.filter((a) => !a.dead && a.t < 4)
+}
+
+// まつおかうさぎ：攻撃を1回無効にするガードを1つ増やす
+function addGuard(g) {
+  const p = g.player
+  g.guards = (g.guards ?? 0) + 1
+  popup(g, p.x, p.y - 24, 'フェーズ突破！ ガード+1', '#ffd6f0')
+  burst(g, p.x, p.y, '#ffd6f0', 30)
 }
 
 // ===== 隠しスキンのステージ1効果 =====
@@ -573,13 +581,8 @@ function update(g, dt, keys) {
   if (pr) b.hp = b.maxHp
   const phase = pr ? b.phase : phaseOf(b)
   if (phase !== b.phase && b.hp > 0) {
-    // まつおかうさぎ：このフェーズをノーダメージで突破したら、しばらく無敵
-    if (fx1.phaseGuard && !g.phaseHit) {
-      p.invuln = Math.max(p.invuln, fx1.phaseGuard)
-      popup(g, p.x, p.y - 24, `ノーダメ突破！ ${fx1.phaseGuard}秒無敵`, '#ffd6f0')
-      burst(g, p.x, p.y, '#ffd6f0', 30)
-    }
-    g.phaseHit = false
+    // まつおかうさぎ：フェーズを乗り切るたびに、攻撃を1回無効にできるガードが増える
+    if (fx1.phaseGuard) addGuard(g)
     b.phase = phase
     for (const e of g.bullets) {
       addScore(g, 10)
@@ -672,6 +675,14 @@ function update(g, dt, keys) {
   // 被弾判定
   if (p.invuln === 0) {
     for (const e of g.bullets) {
+      if (Math.hypot(e.x - p.x, e.y - p.y) < e.r + p.r && g.guards > 0 && !pr) {
+        // まつおかうさぎ：ガードで攻撃を無効化（ミスには数えない）
+        g.guards -= 1
+        burst(g, p.x, p.y, '#ffd6f0', 30)
+        popup(g, p.x, p.y - 24, 'ガード！', '#ffd6f0')
+        p.invuln = 1
+        break
+      }
       if (Math.hypot(e.x - p.x, e.y - p.y) < e.r + p.r && pr) {
         // 練習：残機は減らさず、回数だけ数える
         pr.hits += 1
@@ -687,7 +698,6 @@ function update(g, dt, keys) {
         g.lives -= 1 - (fx1.damageCut ?? 0)
         g.stats.missed = true
         g.dodgeT = 0
-        g.phaseHit = true
         burst(g, p.x, p.y, '#ffffff', 40)
         if (fx1.winter && Math.random() < fx1.winter) winterUpgrade(g)
         g.bullets = []
@@ -873,6 +883,10 @@ function draw(ctx, g, screen) {
     if (fx1.bomb) {
       ctx.fillStyle = '#ff9a3c'
       ctx.fillText(`BOMB ${'●'.repeat(g.bombs ?? 0) || '-'}（X）`, BOMB_RECT.x + 8, BOMB_RECT.y + 16)
+    }
+    if (fx1.phaseGuard) {
+      ctx.fillStyle = '#ffd6f0'
+      ctx.fillText(`ガード ${'◆'.repeat(g.guards ?? 0) || '-'}`, 20, 62)
     }
     if (fx1.dodgeLife && !g.practice) {
       ctx.fillStyle = '#ffc8ec'
