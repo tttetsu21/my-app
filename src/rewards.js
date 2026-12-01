@@ -57,6 +57,7 @@ function upgrade(slot) {
       const key = nextEquip(s, slot)
       const from = EQUIPS[s.equips[slot]].name
       s.equips[slot] = key
+      s.equips[slot + 'N'] = 1
       return `${from} → ${'★'.repeat(equipStars(key))} ${EQUIPS[key].name} に 強化！`
     },
   }
@@ -74,6 +75,7 @@ function rareEquip(slot) {
       const legend = list.find((e) => e.rarity === 'legend')
       const e = legend && (list.length === 1 || Math.random() < rank.legend) ? legend : list.find((x) => x.rarity === 'epic')
       s.equips[slot] = e.key
+      s.equips[slot + 'N'] = 1
       return `${'★'.repeat(equipStars(e.key))} ${e.name} を 手に入れた！`
     },
   }

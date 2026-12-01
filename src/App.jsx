@@ -29,6 +29,9 @@ import {
   NO_EQUIPS,
   rollEquip,
   equipStars,
+  equipCount,
+  setEquip,
+  equipOf,
   equipEffect,
   drawEquipIcon,
   drawEquipHud,
@@ -267,12 +270,24 @@ function aimedWay(g, n, spread, speed, r, color) {
   }
 }
 
+// 冬：武器か防具のどちらかのレア度を1上げる（持っていなければ★1を手に入れる）
+function winterUpgrade(g) {
+  const slots = ['weapon', 'armor'].filter((s) => !g.equips[s] || equipOf(s, equipStars(g.equips[s]) + 1))
+  if (!slots.length) return
+  const slot = slots[Math.floor(Math.random() * slots.length)]
+  const key = equipOf(slot, g.equips[slot] ? equipStars(g.equips[slot]) + 1 : 1)
+  setEquip(g.equips, slot, key)
+  const e = EQUIPS[key]
+  popup(g, g.player.x, g.player.y - 40, `❄ ${'★'.repeat(equipStars(key))} ${e.name} に強化！`, RARITIES[e.rarity].color)
+}
+
 // ===== アイテムのドロップ =====
 function dropItem(g, x, y) {
-  // chance の割合でアイテムの種類を抽選
-  let r = Math.random()
-  let key = 'onigiri'
-  for (const item of Object.values(ITEMS)) {
+  // chance の割合でアイテムの種類を抽選（春：おにぎりは出ない）
+  const list = Object.values(ITEMS).filter((it) => !(g.skin?.fx1?.spring && it.key === 'onigiri'))
+  let r = Math.random() * list.reduce((sum, it) => sum + it.chance, 0)
+  let key = list[0].key
+  for (const item of list) {
     if (r < item.chance) {
       key = item.key
       break
@@ -285,7 +300,7 @@ function dropItem(g, x, y) {
 
 // 装備はレア度の重みで抽選（コモン60%・レア28%・エピック10%・レジェンド2%）
 function dropEquip(g, x, y) {
-  g.drops.push({ kind: 'equip', key: rollEquip(), x, y, vy: -120, t: 0 })
+  g.drops.push({ kind: 'equip', key: rollEquip(g.skin?.fx1?.spring ? 2 : 1), x, y, vy: -120, t: 0 })
 }
 
 // 装備を拾う：今の装備よりレア度が高ければ持ちかえる。そうでなければスコアに
@@ -297,8 +312,14 @@ function pickEquip(g, d) {
   g.stats.gotEquip = true
   if (e.rarity === 'legend') g.stats.gotLegend = true
   if (!cur || equipStars(cur) < stars) {
-    g.equips[e.slot] = d.key
+    setEquip(g.equips, e.slot, d.key)
     popup(g, d.x, d.y - 16, `${'★'.repeat(stars)} ${e.name} GET!`, color)
+    burst(g, d.x, d.y, color, 10 + stars * 10)
+  } else if (cur === d.key && g.skin?.fx1?.stackEquip) {
+    // 夏：同じ装備は重ねて持てる（ステージ2で効果が重なる）
+    const n = equipCount(g.equips, e.slot) + 1
+    g.equips[e.slot + 'N'] = n
+    popup(g, d.x, d.y - 16, `${e.name} ×${n}!`, color)
     burst(g, d.x, d.y, color, 10 + stars * 10)
   } else {
     addScore(g, 300 * stars)
@@ -467,7 +488,7 @@ function update(g, dt, keys) {
       addScore(g, 10)
       // 一定の確率でアイテムや装備を落とす（画面上には同時に3個まで）
       if (g.drops.length < 3 && !pr) {
-        if (Math.random() < g.diff.dropRate) dropItem(g, b.x, b.y + 30)
+        if (Math.random() < g.diff.dropRate * (fx1.autumn ? 2 : 1)) dropItem(g, b.x, b.y + 30)
         else if (Math.random() < g.diff.equipRate) dropEquip(g, b.x, b.y + 30)
         else if (fx1.bomb && Math.random() < BOMB_DROP) g.drops.push({ kind: 'bomb', x: b.x, y: b.y + 30, vy: -120, t: 0 })
       }
@@ -482,6 +503,14 @@ function update(g, dt, keys) {
   g.bombReq = false
   g.bombFlash = Math.max(0, (g.bombFlash ?? 0) - dt)
 
+  // 秋：15秒ごとにアイテムが出てくる
+  if (fx1.autumn && !pr) {
+    g.autumnT = (g.autumnT ?? fx1.autumn) - dt
+    if (g.autumnT <= 0) {
+      g.autumnT = fx1.autumn
+      dropItem(g, 40 + Math.random() * (W - 80), 60)
+    }
+  }
   updateDrops(g, dt)
 
   // ボスの移動と攻撃
@@ -613,6 +642,7 @@ function update(g, dt, keys) {
         g.stats.missed = true
         g.phaseHit = true
         burst(g, p.x, p.y, '#ffffff', 40)
+        if (fx1.winter && Math.random() < fx1.winter) winterUpgrade(g)
         g.bullets = []
         if (g.lives <= 0.001) return 'over'
         p.invuln = 2
@@ -1425,6 +1455,7 @@ export default function App() {
             <div className="skin-grid">
               {Object.values(SKINS).map((skin) => {
                 const unlocked = skinUnlocked(skin.key, titles)
+                if (skin.unreleased && !unlocked) return null
                 const title = TITLES.find((t) => t.skin === skin.key)
                 const secret = SECRETS.find((s) => s.skin === skin.key)
                 const how = title
@@ -1609,7 +1640,8 @@ export default function App() {
                   const e = EQUIPS[key]
                   return (
                     <span key={slot} style={{ color: RARITIES[e.rarity].color }}>
-                      {'★'.repeat(equipStars(key))} {e.name}（{equipEffect(key)}）
+                      {'★'.repeat(equipStars(key))} {e.name}
+                      {equipCount(result.equips, slot) > 1 && ` ×${equipCount(result.equips, slot)}`}（{equipEffect(key)}）
                     </span>
                   )
                 })}

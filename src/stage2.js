@@ -19,6 +19,7 @@ import {
   drawShip,
   drawItemIcon,
   EQUIPS,
+  equipCount,
   drawEquipHud,
   skinTrail,
 } from './shared.js'
@@ -147,12 +148,15 @@ function practiceTurnEnd(g) {
 // ステージ1から続けて挑むときも、スコアと時間はステージ2だけで数える（アイテムは持ち越す）
 export function startBattle(g) {
   // 防具で最大HP、武器で攻撃力が上がる
+  // 夏：同じ装備を重ねて持っていると、その数だけ効果が重なる
   const armor = g.equips.armor && EQUIPS[g.equips.armor]
   const weapon = g.equips.weapon && EQUIPS[g.equips.weapon]
+  const armorN = equipCount(g.equips, 'armor')
+  const weaponN = equipCount(g.equips, 'weapon')
   const perks = g.perks ?? {} // ステージ1クリア報酬の特殊効果
   const skin = g.skin ?? {}
   const fx = skin.fx ?? {} // 隠しスキンの特殊効果
-  const hp = g.diff.soulHp + (armor ? armor.hp : 0) + (perks.hp ?? 0) + (fx.hp ?? 0)
+  const hp = g.diff.soulHp + (armor ? armor.hp * armorN : 0) + (perks.hp ?? 0) + (fx.hp ?? 0)
   g.stage = 2
   g.score = 0
   g.time = 0
@@ -175,7 +179,7 @@ export function startBattle(g) {
     itemSel: 0,
     hp,
     maxHp: hp,
-    atk: (weapon ? weapon.atk : 0) + (perks.atk ?? 0) + (fx.atk ?? 0),
+    atk: (weapon ? weapon.atk * weaponN : 0) + (perks.atk ?? 0) + (fx.atk ?? 0),
     fx,
     poison: [], // 毒：1つずつ残りターン数
     extraAction: false, // 金まつおかうさぎ：この自分のターンはもう1回行動できる
@@ -413,6 +417,11 @@ function eatItem(g, key) {
     bt.critNext = true
     text = `${item.name}を ${item.verb}！ HPが ${healed} 回復。\n次の攻撃が 必ず クリティカルに なる！`
   }
+  if (bt.fx.itemAgain) {
+    // 秋：アイテムを使っても、もう1回動ける
+    showMessage(bt, text + '\n秋の実り！ もう1回 動ける！', 'menu')
+    return
+  }
   showMessage(bt, text, 'enemy')
 }
 
@@ -424,7 +433,7 @@ function strike(g) {
   if (dist < zone) bt.crits += 1 // 称号の記録はジュースなしのクリティカルだけ
   const critical = dist < zone || bt.critNext
   bt.critNext = false
-  const max = lv(g, 22, 20, 18) + bt.atk
+  const max = lv(g, 22, 20, 18) + bt.atk + Math.floor(bt.hp * (bt.fx.hpAtk ?? 0))
   const dmg = Math.max(1, Math.round(max * (critical ? 1.25 : 1 - dist * 0.85)))
   const boss = bt.boss
   boss.hp = Math.max(0, boss.hp - dmg)
@@ -440,6 +449,12 @@ function strike(g) {
   bt.state = 'hit'
   bt.timer = 0.9
   bt.text = critical ? `クリティカル！\n${dmg} の ダメージ！` : `${dmg} の ダメージ！`
+  // 冬：一定の確率で敵を凍らせる（次の敵のターンをとばす）
+  bt.frozen = boss.hp > 0 && Math.random() < (bt.fx.freeze ?? 0)
+  if (bt.frozen) {
+    bt.text += `\n${BOSS_NAME} は 凍りついた！`
+    burst(g, BOSS2_POS.x, BOSS2_POS.y, '#bff6ff', 30)
+  }
   // 体力が半分を切った：予告していた攻撃の前に、必殺技が割り込むことを知らせる
   if (bt.specialPending) bt.text += `\n${BOSS_NAME} が 怒った！ 必殺技が 来る…！`
 }
@@ -645,12 +660,23 @@ export function updateBattle(g, dt, keys) {
   } else if (bt.state === 'attack') {
     // ゲージのカーソルが左から右へ動く。端まで行ったらミス
     bt.gauge += lv(g, 0.6, 0.75, 0.95) * dt
-    if (bt.gauge >= 1) showMessage(bt, 'ミス！', 'enemy', 1.2)
+    if (bt.gauge >= 1) {
+      showMessage(bt, 'ミス！', 'enemy', 1.2)
+      if (bt.fx.missHeal && bt.hp < bt.maxHp) {
+        // 春：攻撃をミスすると最大HPの50%回復
+        heal(g, Math.floor(bt.maxHp * bt.fx.missHeal), 470)
+        bt.text = 'ミス！ …でも 春の風で HPが 回復した！'
+      }
+    }
   } else if (bt.state === 'hit') {
     bt.timer -= dt
     if (bt.timer <= 0) {
       if (boss.hp <= 0) {
         winBattle(g)
+      } else if (bt.frozen) {
+        bt.frozen = false
+        goMenu(bt)
+        bt.text = `${BOSS_NAME} は 凍って 動けない！\nもう一度 こちらの番だ！`
       } else {
         showMessage(bt, bt.text, 'enemy', bt.specialPending ? 2.0 : 1.0)
       }
