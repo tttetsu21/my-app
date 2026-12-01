@@ -123,14 +123,25 @@ export function startPractice2(g, key, rage) {
 }
 
 // 練習中の被弾：HPは減らさず回数だけ数える。ふつうはHPを減らして、倒れたら true
-function hurt(g, dmg) {
+// x, y はダメージ表示の位置
+function hurt(g, dmg, x, y) {
   const bt = g.battle
+  bt.turnHit = true
+  burst(g, x, y, '#ffffff', 16)
   if (g.practice) {
     g.practice.hits += 1
-    bt.practiceHit = true
+    popup(g, x, y - 16, '被弾！', '#ff6b6b')
+    return false
+  }
+  if (bt.shields > 0) {
+    // レインボー：シールドでダメージを無効にする
+    bt.shields -= 1
+    popup(g, x, y - 16, 'シールド！', '#ffffff')
+    burst(g, x, y, '#bff6ff', 20)
     return false
   }
   bt.hp = Math.max(0, bt.hp - dmg)
+  popup(g, x, y - 16, `-${dmg}`, '#ff6b6b')
   return bt.hp <= 0
 }
 
@@ -139,8 +150,8 @@ function practiceTurnEnd(g) {
   const bt = g.battle
   const pr = g.practice
   pr.tries += 1
-  if (!bt.practiceHit) pr.clean += 1
-  const msg = bt.practiceHit ? '被弾した… もう一度！' : 'ノーダメージ！ 見切った！'
+  if (!bt.turnHit) pr.clean += 1
+  const msg = bt.turnHit ? '被弾した… もう一度！' : 'ノーダメージ！ 見切った！'
   showMessage(bt, `${msg}\n成功 ${pr.clean} / ${pr.tries} 回`, 'enemy', 1.2)
 }
 
@@ -156,6 +167,7 @@ export function startBattle(g) {
   const perks = g.perks ?? {} // ステージ1クリア報酬の特殊効果
   const skin = g.skin ?? {}
   const fx = skin.fx ?? {} // 隠しスキンの特殊効果
+  const baseAtk = (weapon ? weapon.atk * weaponN : 0) + (perks.atk ?? 0) + (fx.atk ?? 0)
   const hp = g.diff.soulHp + (armor ? armor.hp * armorN : 0) + (perks.hp ?? 0) + (fx.hp ?? 0)
   g.stage = 2
   g.score = 0
@@ -179,7 +191,8 @@ export function startBattle(g) {
     itemSel: 0,
     hp,
     maxHp: hp,
-    atk: (weapon ? weapon.atk * weaponN : 0) + (perks.atk ?? 0) + (fx.atk ?? 0),
+    atk: fx.atkDouble ? (baseAtk + 10) * 2 : baseAtk,
+    shields: fx.shieldStart ?? 0, // レインボー：ダメージを1回無効にするシールド
     fx,
     poison: [], // 毒：1つずつ残りターン数
     extraAction: false, // 金まつおかうさぎ：この自分のターンはもう1回行動できる
@@ -245,7 +258,7 @@ function showMessage(bt, text, next, time = 1.8) {
 // 受けるダメージ（防御を引いたあと、むきおかうさぎは50%カット。最低1）
 function takenDamage(bt, raw) {
   const dmg = Math.max(1, raw - bt.guard)
-  return Math.max(1, Math.ceil(dmg * (1 - (bt.fx.damageCut ?? 0))))
+  return Math.max(1, Math.ceil(dmg * (1 - (bt.fx.damageCut ?? 0)) * (bt.fx.damageMul ?? 1)))
 }
 
 const POISON_TURNS = 3 // 毒が続くターン数
@@ -266,7 +279,7 @@ const DODGE_BONUS = { normal: 1000, gravity: 1500, shield: 1500 }
 
 function perfectDodgeBonus(g) {
   const bt = g.battle
-  if (bt.hp !== bt.turnStartHp) return
+  if (bt.hp !== bt.turnStartHp || bt.turnHit) return
   const bonus = DODGE_BONUS[bt.mode] ?? 1000
   addScore(g, bonus)
   const shown = Math.round(bonus * scoreRate(g))
@@ -276,7 +289,12 @@ function perfectDodgeBonus(g) {
 
 function afterEnemyTurn(g) {
   const bt = g.battle
-  const noDamage = bt.hp === bt.turnStartHp
+  const noDamage = bt.hp === bt.turnStartHp && !bt.turnHit
+  // レインボー：1回も当たらずによけきったらシールド+1
+  if (bt.fx.shieldStart && !bt.turnHit) {
+    bt.shields += 1
+    popup(g, 380, 470, 'シールド+1', '#ffffff')
+  }
   // 報酬「癒やしの風」：耐えきったら少し回復
   heal(g, bt.regen, 470)
   // 水色・緑まつおかうさぎ：ノーダメージでよけきったら回復
@@ -466,7 +484,7 @@ function startEnemyTurn(g) {
   bt.cds = {}
   bt.mode = bt.practice ? bt.practice.mode : bt.specialPending ? 'special' : turnMode(bt)
   bt.specialPending = false
-  bt.practiceHit = false
+  bt.turnHit = false // このターンに当たったか（シールドで防いだときもふくむ）
   bt.gravity = bt.mode === 'gravity'
   bt.pattern = bt.mode === 'special' ? 'special' : bt.practice && bt.mode !== 'shield' ? bt.practice.key : mainPattern(bt)
   bt.stime = 0
@@ -795,10 +813,8 @@ function updateEnemyTurn(g, dt, keys) {
       if (e.cmode === 'orange' && moving) continue // オレンジ：動いていればセーフ
       if (Math.hypot(e.x - p.x, e.y - p.y) < e.r + p.r) {
         const dmg = takenDamage(bt, e.heavy ? lv(g, 6, 8, 10) : lv(g, 3, 4, 5))
-        const dead = hurt(g, dmg)
+        const dead = hurt(g, dmg, p.x, p.y)
         p.invuln = 1
-        burst(g, p.x, p.y, '#ffffff', 16)
-        popup(g, p.x, p.y - 16, g.practice ? '被弾！' : `-${dmg}`, '#ff6b6b')
         if (dead) {
           burst(g, p.x, p.y, '#ffffff', 40)
           return 'over'
@@ -815,7 +831,7 @@ function updateEnemyTurn(g, dt, keys) {
     else if (bt.mode === 'special') {
       // 必殺技はターンの順番に数えない
       bt.specialCount += 1
-      const perfect = bt.hp === bt.turnStartHp
+      const perfect = bt.hp === bt.turnStartHp && !bt.turnHit
       if (perfect) bt.specialPerfect = true // 称号「見切りの達人」用
       goMenu(bt)
       bt.text = perfect
@@ -1016,10 +1032,8 @@ function updateShieldTurn(g, dt) {
       addScore(g, 50)
     } else if (p.invuln === 0) {
       const dmg = takenDamage(bt, lv(g, 3, 4, 5))
-      const dead = hurt(g, dmg)
+      const dead = hurt(g, dmg, cx, cy - 4)
       p.invuln = 0.5 // 次の矢にも反応できるよう短め
-      burst(g, cx, cy, '#ffffff', 16)
-      popup(g, cx, cy - 20, g.practice ? '被弾！' : `-${dmg}`, '#ff6b6b')
       if (dead) return 'over'
     }
   }
@@ -1346,6 +1360,10 @@ export function drawBattle(ctx, g, screen) {
   ctx.fillRect(74, 484, (180 * bt.hp) / bt.maxHp, 16)
   ctx.fillStyle = '#ffffff'
   ctx.fillText(`${bt.hp} / ${bt.maxHp}`, 266, 497)
+  if (bt.fx.shieldStart) {
+    ctx.fillStyle = `hsl(${(boss.t * 120) % 360},100%,75%)`
+    ctx.fillText(`🛡×${bt.shields}`, 370, 497)
+  }
 
   // コマンドボタン
   BUTTONS.forEach((btn, i) => {

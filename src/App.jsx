@@ -405,6 +405,55 @@ function nextLoop(g) {
   popup(g, W / 2, H / 2 - 40, `LOOP ${g.loop}！ +${Math.round(bonus * scoreRate(g))}  1UP`, '#c58bff')
 }
 
+// ===== レインボー：ボスを追いかける片腕 =====
+const ARM_SPEED = 420
+const ARM_R = 16 // 敵弾を消す範囲
+const ARM_DMG = 15 // ボスに当たったときのダメージ
+
+function updateArms(g, dt, interval) {
+  const b = g.boss
+  const p = g.player
+  g.arms ??= []
+  g.armT = (g.armT ?? interval) - dt
+  if (g.armT <= 0) {
+    g.armT = interval
+    g.armSide = -(g.armSide ?? 1) // 左右の腕を交互に飛ばす
+    g.arms.push({ x: p.x + g.armSide * 12, y: p.y - 10, vx: 0, vy: -ARM_SPEED, rot: 0, side: g.armSide, t: 0 })
+    burst(g, p.x, p.y - 10, '#ffffff', 8)
+  }
+  for (const a of g.arms) {
+    a.t += dt
+    // ボスの方へ向きを変える（1秒に最大6ラジアン）
+    const cur = Math.atan2(a.vy, a.vx)
+    let diff = Math.atan2(b.y - a.y, b.x - a.x) - cur
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff))
+    const ang = cur + Math.max(-6 * dt, Math.min(6 * dt, diff))
+    a.vx = Math.cos(ang) * ARM_SPEED
+    a.vy = Math.sin(ang) * ARM_SPEED
+    a.x += a.vx * dt
+    a.y += a.vy * dt
+    a.rot += a.side * 14 * dt
+    // 通り道の敵弾を消す
+    for (const e of g.bullets) {
+      if (!e.dead && Math.hypot(e.x - a.x, e.y - a.y) < e.r + ARM_R) {
+        e.dead = true
+        addScore(g, 5)
+        burst(g, e.x, e.y, e.color, 3)
+      }
+    }
+    if (b.hp > 0 && Math.hypot(b.x - a.x, b.y - a.y) < b.r + ARM_R) {
+      a.dead = true
+      b.hp -= ARM_DMG
+      b.flash = 0.2
+      addScore(g, ARM_DMG * 10)
+      burst(g, a.x, a.y, `hsl(${(a.t * 400) % 360},100%,70%)`, 24)
+      popup(g, a.x, a.y - 20, `${ARM_DMG}!`, '#ffffff')
+    }
+  }
+  g.bullets = g.bullets.filter((e) => !e.dead)
+  g.arms = g.arms.filter((a) => !a.dead && a.t < 4)
+}
+
 // ===== 隠しスキンのステージ1効果 =====
 const MAGNET_R = 130 // 緑：吸いよせる範囲
 const BOMB_MAX = 5
@@ -488,7 +537,8 @@ function update(g, dt, keys) {
       addScore(g, 10)
       // 一定の確率でアイテムや装備を落とす（画面上には同時に3個まで）
       if (g.drops.length < 3 && !pr) {
-        if (Math.random() < g.diff.dropRate * (fx1.autumn ? 2 : 1)) dropItem(g, b.x, b.y + 30)
+        // ダイヤモンド：アイテムの代わりに装備が落ちる
+        if (Math.random() < g.diff.dropRate * (fx1.autumn ? 2 : 1)) (fx1.equipOnly ? dropEquip : dropItem)(g, b.x, b.y + 30)
         else if (Math.random() < g.diff.equipRate) dropEquip(g, b.x, b.y + 30)
         else if (fx1.bomb && Math.random() < BOMB_DROP) g.drops.push({ kind: 'bomb', x: b.x, y: b.y + 30, vy: -120, t: 0 })
       }
@@ -508,7 +558,7 @@ function update(g, dt, keys) {
     g.autumnT = (g.autumnT ?? fx1.autumn) - dt
     if (g.autumnT <= 0) {
       g.autumnT = fx1.autumn
-      dropItem(g, 40 + Math.random() * (W - 80), 60)
+      ;(fx1.equipOnly ? dropEquip : dropItem)(g, 40 + Math.random() * (W - 80), 60)
     }
   }
   updateDrops(g, dt)
@@ -545,6 +595,7 @@ function update(g, dt, keys) {
     g.banner = 2
   }
   bossAttack(g, dt)
+  if (fx1.arm) updateArms(g, dt, fx1.arm)
 
   // 敵弾の移動
   const spawned = []
@@ -701,6 +752,24 @@ function draw(ctx, g, screen) {
     ctx.beginPath()
     ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2)
     ctx.fill()
+  }
+
+  // レインボーの片腕（虹色に光る）
+  for (const a of g.arms ?? []) {
+    ctx.save()
+    ctx.translate(a.x, a.y)
+    ctx.shadowColor = `hsl(${(a.t * 400) % 360},100%,65%)`
+    ctx.shadowBlur = 14
+    ctx.rotate(a.rot)
+    ctx.scale(a.side, 1)
+    if (ready(handImg)) ctx.drawImage(handImg, -HAND_SIZE / 2, -HAND_SIZE / 2, HAND_SIZE, HAND_SIZE)
+    else {
+      ctx.fillStyle = '#ffffff'
+      ctx.beginPath()
+      ctx.arc(0, 0, ARM_R, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.restore()
   }
 
   // 自機ショット

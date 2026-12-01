@@ -278,13 +278,15 @@ export const SKINS = {
   // 必殺技「拍手喝采」を見切った証：両側の手が拍手する
   clap: { key: 'clap', name: 'ハンドクラップ', tier: 3, shape: 'clap', color: '#ff8fb8', color2: '#fff6e0', glow: true, trail: true },
   // ★4：虹色・金色に輝く伝説のスキン
-  rainbow: { key: 'rainbow', name: 'レインボー', tier: 4, shape: 'star', color: '#ffffff', glow: true, trail: true, rainbow: true },
+  //   レインボー … fx1.arm：この秒数ごとにホーミングする片腕を飛ばす / fx.shieldStart：最初に持っているシールドの数
+  rainbow: { key: 'rainbow', name: 'レインボー', tier: 4, shape: 'star', color: '#ffffff', glow: true, trail: true, rainbow: true, fx1: { arm: 5 }, fx1Text: '5秒ごとに ボスを追いかける片腕を飛ばす（弾を消しながら進む）', fx: { shieldStart: 1 }, fxText: 'シールド1枚で始まり ダメージを1回無効。よけきると シールド+1' },
   phoenix: { key: 'phoenix', name: 'フェニックス', tier: 4, shape: 'phoenix', color: '#ffd84d', color2: '#ff6b3d', glow: true, trail: true },
   // スコアで手に入るスキン：ブロンズ → シルバー → ゴールド → ダイヤモンド
   bronze: { key: 'bronze', name: 'ブロンズ', tier: 1, shape: 'arrow', color: '#d08a4a' },
   silver: { key: 'silver', name: 'シルバー', tier: 2, shape: 'delta', color: '#e6e6f0', color2: '#8f96b3' },
   gold: { key: 'gold', name: 'ゴールド', tier: 3, shape: 'wing', color: '#ffd84d', color2: '#fff3a0', glow: true, trail: true },
-  diamond: { key: 'diamond', name: 'ダイヤモンド', tier: 4, shape: 'gem', color: '#bff6ff', color2: '#ffffff', glow: true, trail: true },
+  //   ダイヤモンド … fx1.equipOnly：アイテムの代わりに装備が落ちる / fx.damageMul：被ダメージ倍率 / fx.atkDouble：こうげき+10したあと2倍
+  diamond: { key: 'diamond', name: 'ダイヤモンド', tier: 4, shape: 'gem', color: '#bff6ff', color2: '#ffffff', glow: true, trail: true, fx1: { equipOnly: true }, fx1Text: '回復アイテムの代わりに 装備しか落ちない', fx: { damageMul: 2, atkDouble: true }, fxText: '被ダメージ2倍・こうげき+10したあと2倍' },
   // 隠しキャラクター（隠しコマンドで解放。secret.js を参照）。img は画像、size は高さ
   // fx1：ステージ1で効く特殊効果 / fx1Text：その説明
   //   homing：ショットが追いかける / magnet：アイテム吸いよせ / phaseGuard：ノーダメでフェーズ突破すると無敵（秒）
