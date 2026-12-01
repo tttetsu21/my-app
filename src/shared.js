@@ -295,7 +295,7 @@ export const SKINS = {
   clap: { key: 'clap', name: 'ハンドクラップ', tier: 3, shape: 'clap', color: '#ff8fb8', color2: '#fff6e0', glow: true, trail: true },
   // ★4：虹色・金色に輝く伝説のスキン
   //   レインボー … fx1.arm：この秒数ごとにホーミングする片腕を飛ばす / fx.shieldStart：最初に持っているシールドの数
-  rainbow: { key: 'rainbow', name: 'レインボー', tier: 4, img: 'usagiRainbow', size: 44, shape: 'star', color: '#ffffff', glow: true, trail: true, rainbow: true, fx1: { arm: 5 }, fx1Text: '5秒ごとに ボスを追いかける片腕を飛ばす（弾を消しながら進む）', fx: { shieldStart: 1 }, fxText: 'シールド1枚で始まり ダメージを1回無効。よけきると シールド+1' },
+  rainbow: { key: 'rainbow', name: 'レインボー', tier: 4, img: 'usagiRainbow', size: 44, shape: 'star', color: '#ffffff', glow: true, trail: true, rainbow: true, fx1: { arm: 1 }, fx1Text: '1秒ごとに ボスを追いかける片腕を飛ばす（弾を消しながら進む）', fx: { shieldStart: 1 }, fxText: 'シールド1枚で始まり ダメージを1回無効。よけきると シールド+1' },
   phoenix: { key: 'phoenix', name: 'フェニックス', tier: 4, shape: 'phoenix', color: '#ffd84d', color2: '#ff6b3d', glow: true, trail: true },
   // スコアで手に入るスキン：ブロンズ → シルバー → ゴールド → ダイヤモンド
   bronze: { key: 'bronze', name: 'ブロンズ', tier: 1, shape: 'arrow', color: '#d08a4a' },
