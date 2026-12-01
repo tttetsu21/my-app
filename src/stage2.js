@@ -93,6 +93,56 @@ const DIR_KEYS = {
 const CONFIRM_KEYS = ['Enter', ' ', 'z', 'Z']
 const CANCEL_KEYS = ['x', 'X', 'Escape', 'Backspace']
 
+// ===== 練習モード =====
+// 1つの攻撃だけを何度でもくり返す。HPは減らず、被弾した回数だけ数える
+export const PRACTICE2 = [
+  { key: 'special', mode: 'special', name: '必殺「拍手喝采」', note: '毎回同じ動き' },
+  { key: 'rain', mode: 'normal', name: '雨', note: '上から降ってくる' },
+  { key: 'colors', mode: 'normal', name: '青とオレンジの柱', note: '青は止まる・オレンジは動く' },
+  { key: 'hands', mode: 'normal', name: '横切る手', note: '左右から回転して飛んでくる' },
+  { key: 'walls', mode: 'normal', name: 'すき間の壁', note: 'すき間を通り抜ける' },
+  { key: 'aim', mode: 'normal', name: '四方からの狙い撃ち', note: '枠の外から自機を狙う' },
+  { key: 'platforms', mode: 'gravity', name: '台の乗り継ぎ', note: '重力・床に落ちると大ダメージ' },
+  { key: 'slam', mode: 'gravity', name: '壁への打ちつけ', note: '重力・手が指した壁へ' },
+  { key: 'bounce', mode: 'gravity', name: 'はねる手', note: '重力・くぐるか跳びこえる' },
+  { key: 'shield', mode: 'shield', name: '盾（矢）', note: '矢の方向に盾を向ける' },
+]
+
+// 練習を始める（rage：ボスの体力を半分にして、怒り状態の重なる攻撃も出す）
+export function startPractice2(g, key, rage) {
+  startBattle(g)
+  const info = PRACTICE2.find((x) => x.key === key)
+  const bt = g.battle
+  bt.practice = info
+  bt.specialPending = false
+  bt.text = `練習：${info.name}${rage && info.mode !== 'special' ? '（怒り状態）' : ''}\nHPは減らないよ。何度でも くり返す`
+  bt.timer = 2
+  if (rage) bt.boss.hp = Math.ceil(bt.boss.maxHp / 2)
+  g.practice = { stage: 2, key, name: info.name, rage, tries: 0, clean: 0, hits: 0 }
+}
+
+// 練習中の被弾：HPは減らさず回数だけ数える。ふつうはHPを減らして、倒れたら true
+function hurt(g, dmg) {
+  const bt = g.battle
+  if (g.practice) {
+    g.practice.hits += 1
+    bt.practiceHit = true
+    return false
+  }
+  bt.hp = Math.max(0, bt.hp - dmg)
+  return bt.hp <= 0
+}
+
+// 練習：1回分のターンが終わったら、結果を出してすぐ次へ
+function practiceTurnEnd(g) {
+  const bt = g.battle
+  const pr = g.practice
+  pr.tries += 1
+  if (!bt.practiceHit) pr.clean += 1
+  const msg = bt.practiceHit ? '被弾した… もう一度！' : 'ノーダメージ！ 見切った！'
+  showMessage(bt, `${msg}\n成功 ${pr.clean} / ${pr.tries} 回`, 'enemy', 1.2)
+}
+
 // ===== バトル開始 =====
 // ステージ1から続けて挑むときも、スコアと時間はステージ2だけで数える（アイテムは持ち越す）
 export function startBattle(g) {
@@ -399,10 +449,11 @@ function startEnemyTurn(g) {
   bt.state = 'enemy'
   bt.bullets = []
   bt.cds = {}
-  bt.mode = bt.specialPending ? 'special' : turnMode(bt)
+  bt.mode = bt.practice ? bt.practice.mode : bt.specialPending ? 'special' : turnMode(bt)
   bt.specialPending = false
+  bt.practiceHit = false
   bt.gravity = bt.mode === 'gravity'
-  bt.pattern = bt.mode === 'special' ? 'special' : mainPattern(bt)
+  bt.pattern = bt.mode === 'special' ? 'special' : bt.practice && bt.mode !== 'shield' ? bt.practice.key : mainPattern(bt)
   bt.stime = 0
   bt.specialStep = 0
   bt.turnStartHp = bt.hp
@@ -563,6 +614,7 @@ function spawnPatterns(g, dt) {
 
 // ===== 1フレーム分の更新。終了時は 'over' か 'clear' を返す =====
 export function updateBattle(g, dt, keys) {
+  if (g.quitReq) return 'over' // 練習の終了
   g.time += dt
   updateAmbient(g, dt)
   const bt = g.battle
@@ -717,11 +769,11 @@ function updateEnemyTurn(g, dt, keys) {
       if (e.cmode === 'orange' && moving) continue // オレンジ：動いていればセーフ
       if (Math.hypot(e.x - p.x, e.y - p.y) < e.r + p.r) {
         const dmg = takenDamage(bt, e.heavy ? lv(g, 6, 8, 10) : lv(g, 3, 4, 5))
-        bt.hp = Math.max(0, bt.hp - dmg)
+        const dead = hurt(g, dmg)
         p.invuln = 1
         burst(g, p.x, p.y, '#ffffff', 16)
-        popup(g, p.x, p.y - 16, `-${dmg}`, '#ff6b6b')
-        if (bt.hp <= 0) {
+        popup(g, p.x, p.y - 16, g.practice ? '被弾！' : `-${dmg}`, '#ff6b6b')
+        if (dead) {
           burst(g, p.x, p.y, '#ffffff', 40)
           return 'over'
         }
@@ -733,7 +785,8 @@ function updateEnemyTurn(g, dt, keys) {
   // ターン終了：よけきったら自分のターンへ
   if (bt.ptimer <= 0) {
     bt.bullets = []
-    if (bt.mode === 'special') {
+    if (g.practice) practiceTurnEnd(g)
+    else if (bt.mode === 'special') {
       // 必殺技はターンの順番に数えない
       bt.specialCount += 1
       const perfect = bt.hp === bt.turnStartHp
@@ -937,16 +990,17 @@ function updateShieldTurn(g, dt) {
       addScore(g, 50)
     } else if (p.invuln === 0) {
       const dmg = takenDamage(bt, lv(g, 3, 4, 5))
-      bt.hp = Math.max(0, bt.hp - dmg)
+      const dead = hurt(g, dmg)
       p.invuln = 0.5 // 次の矢にも反応できるよう短め
       burst(g, cx, cy, '#ffffff', 16)
-      popup(g, cx, cy - 20, `-${dmg}`, '#ff6b6b')
-      if (bt.hp <= 0) return 'over'
+      popup(g, cx, cy - 20, g.practice ? '被弾！' : `-${dmg}`, '#ff6b6b')
+      if (dead) return 'over'
     }
   }
   bt.bullets = bt.bullets.filter((e) => !e.dead)
 
-  if (bt.ptimer <= 0 && bt.bullets.length === 0) {
+  if (bt.ptimer <= 0 && bt.bullets.length === 0 && g.practice) practiceTurnEnd(g)
+  else if (bt.ptimer <= 0 && bt.bullets.length === 0) {
     bt.turn += 1
     addScore(g, 500)
     goMenu(bt)
@@ -1184,11 +1238,17 @@ export function drawBattle(ctx, g, screen) {
   // 上部の表示
   ctx.textAlign = 'left'
   ctx.font = '14px system-ui, sans-serif'
-  ctx.fillText(`SCORE ${g.score}`, 20, 30)
+  const pr = g.practice
+  if (pr) {
+    ctx.fillStyle = '#7ff6ff'
+    ctx.fillText(`練習：${pr.name}${pr.rage ? '（怒り）' : ''}`, 20, 30)
+    ctx.fillStyle = '#ffffff'
+    ctx.fillText(`成功 ${pr.clean}/${pr.tries} ／ 被弾 ${pr.hits}`, 20, 54)
+  } else ctx.fillText(`SCORE ${g.score}`, 20, 30)
   ctx.textAlign = 'right'
   ctx.fillStyle = lv(g, '#9dffc4', '#c9c9e6', '#ff8a8a')
-  ctx.fillText(`${g.diff.label}  STAGE 2`, W - 20, 30)
-  drawEquipHud(ctx, g, 20, 52)
+  ctx.fillText(`${g.diff.label}  ${pr ? 'PRACTICE' : 'STAGE 2'}`, W - 20, 30)
+  if (!pr) drawEquipHud(ctx, g, 20, 52)
 
   // 枠
   const box = bt.box

@@ -45,12 +45,18 @@ import {
   checkTitles,
   nextScoreTitle,
 } from './titles.js'
-import { startBattle, updateBattle, drawBattle, battleKey, battlePointer } from './stage2.js'
+import { startBattle, updateBattle, drawBattle, battleKey, battlePointer, PRACTICE2, startPractice2 } from './stage2.js'
 import { SECRETS, CMD_KEYS, keyLabel, commandText, secretFor, matchCommand, loadSecretSkins, unlockSecretSkin } from './secret.js'
 import { REWARDS, REWARD_TIERS, rollRewards, NO_PERKS, perkSummary, rewardRank, nextRank } from './rewards.js'
 
 // ===== ステージ1の設定 =====
 const PHASES = ['スパイラル', 'リング＆狙い撃ち', 'カーブ旋風', '花火', '二重スパイラル']
+
+// 練習モード（ステージ1）：1つのフェーズの弾幕をずっと続ける。残機は減らず、被弾した回数を数える
+const PRACTICE1 = [
+  ...PHASES.map((name, i) => ({ key: `phase${i}`, phase: i, name: `${i + 1}. ${name}`, note: '＋投げてくる手' })),
+  { key: 'hands', phase: 0, name: '投げてくる手だけ', note: '回りながら自機を追ってくる' },
+]
 
 // 残りHPから今のフェーズ番号（0〜4）を求める
 function phaseOf(boss) {
@@ -160,6 +166,7 @@ function bossAttack(g, dt) {
       fire(g, hx, hy, aim, 330, 14, '#fff6e0', { hand: side, rot: 0, spin: side * 12, homing: lv(g, 0.4, 0.7, 0.9) })
     }
   }
+  if (g.practice?.key === 'hands') return
 
   if (b.phase === 0) {
     // フェーズ1：回転する4方向スパイラル
@@ -428,6 +435,11 @@ function update(g, dt, keys) {
   p.y = Math.max(10, Math.min(H - 10, p.y + dy * speed * dt))
   p.invuln = Math.max(0, p.invuln - dt)
   skinTrail(g, dt)
+  const pr = g.practice
+  if (pr) {
+    pr.since += dt
+    pr.best = Math.max(pr.best, pr.since)
+  }
 
   // 自機ショット（自動連射）
   g.shotCd -= dt
@@ -454,7 +466,7 @@ function update(g, dt, keys) {
       b.flash = 0.05
       addScore(g, 10)
       // 一定の確率でアイテムや装備を落とす（画面上には同時に3個まで）
-      if (g.drops.length < 3) {
+      if (g.drops.length < 3 && !pr) {
         if (Math.random() < g.diff.dropRate) dropItem(g, b.x, b.y + 30)
         else if (Math.random() < g.diff.equipRate) dropEquip(g, b.x, b.y + 30)
         else if (fx1.bomb && Math.random() < BOMB_DROP) g.drops.push({ kind: 'bomb', x: b.x, y: b.y + 30, vy: -120, t: 0 })
@@ -480,7 +492,8 @@ function update(g, dt, keys) {
 
   // フェーズが変わったら弾を消して、少し間を空ける
   g.banner = Math.max(0, g.banner - dt)
-  const phase = phaseOf(b)
+  if (pr) b.hp = b.maxHp
+  const phase = pr ? b.phase : phaseOf(b)
   if (phase !== b.phase && b.hp > 0) {
     // まつおかうさぎ：このフェーズをノーダメージで突破したら、しばらく無敵
     if (fx1.phaseGuard && !g.phaseHit) {
@@ -584,6 +597,16 @@ function update(g, dt, keys) {
   // 被弾判定
   if (p.invuln === 0) {
     for (const e of g.bullets) {
+      if (Math.hypot(e.x - p.x, e.y - p.y) < e.r + p.r && pr) {
+        // 練習：残機は減らさず、回数だけ数える
+        pr.hits += 1
+        pr.since = 0
+        burst(g, p.x, p.y, '#ffffff', 40)
+        popup(g, p.x, p.y - 24, '被弾！', '#ff6b6b')
+        g.bullets = []
+        p.invuln = 1.5
+        break
+      }
       if (Math.hypot(e.x - p.x, e.y - p.y) < e.r + p.r) {
         // むきおかうさぎ：被弾しても残機は半分だけ減る
         g.lives -= 1 - (fx1.damageCut ?? 0)
@@ -598,7 +621,7 @@ function update(g, dt, keys) {
     }
   }
 
-  // エンドレス：終了ボタン
+  // エンドレス・練習：終了ボタン
   if (g.quitReq) return 'over'
 
   // ボス撃破
@@ -762,20 +785,29 @@ function draw(ctx, g, screen) {
     }
     ctx.fillStyle = '#ffffff'
     ctx.textAlign = 'right'
-    ctx.fillText(`${'♥'.repeat(Math.max(0, Math.floor(g.lives + 0.001)))}${g.lives % 1 >= 0.25 ? '♡' : ''}  ${g.time.toFixed(1)}s`, W - 20, 42)
+    if (g.practice) ctx.fillText(`被弾 ${g.practice.hits} ／ ノーミス最長 ${g.practice.best.toFixed(1)}s`, W - 20, 42)
+    else ctx.fillText(`${'♥'.repeat(Math.max(0, Math.floor(g.lives + 0.001)))}${g.lives % 1 >= 0.25 ? '♡' : ''}  ${g.time.toFixed(1)}s`, W - 20, 42)
     ctx.textAlign = 'center'
     ctx.fillStyle = lv(g, '#9dffc4', '#c9c9e6', '#ff8a8a')
     if (g.endless) ctx.fillStyle = ENDLESS.color
-    ctx.fillText(`${g.endless ? `ENDLESS LOOP ${g.loop}` : g.diff.label}  PHASE ${b.phase + 1}/${PHASES.length}`, W / 2, 42)
-    drawItemCounts(ctx, g, 20, H - 20)
-    drawEquipHud(ctx, g, 140, H - 20)
+    if (g.practice) {
+      ctx.fillStyle = '#7ff6ff'
+      ctx.fillText(`練習 ${g.diff.label}`, W / 2, 42)
+      ctx.textAlign = 'left'
+      ctx.fillText(`練習：${g.practice.name}　（Esc・終了ボタンで おわる）`, 20, H - 20)
+      ctx.textAlign = 'center'
+    } else {
+      ctx.fillText(`${g.endless ? `ENDLESS LOOP ${g.loop}` : g.diff.label}  PHASE ${b.phase + 1}/${PHASES.length}`, W / 2, 42)
+      drawItemCounts(ctx, g, 20, H - 20)
+      drawEquipHud(ctx, g, 140, H - 20)
+    }
 
     // フェーズ名の表示（切り替わった直後だけ）
     if (screen === 'playing' && g.banner > 0) {
       ctx.globalAlpha = Math.min(1, g.banner)
       ctx.fillStyle = '#ff8fb8'
       ctx.font = 'bold 26px system-ui, sans-serif'
-      ctx.fillText(g.endless && b.phase === 0 ? `LOOP ${g.loop}  ${PHASES[b.phase]}` : PHASES[b.phase], W / 2, H / 2)
+      ctx.fillText(g.practice ? `練習：${g.practice.name}` : g.endless && b.phase === 0 ? `LOOP ${g.loop}  ${PHASES[b.phase]}` : PHASES[b.phase], W / 2, H / 2)
       ctx.globalAlpha = 1
     }
   }
@@ -869,6 +901,8 @@ export default function App() {
   const [skinKey, setSkinKey] = useState(() => loadSkin()) // 選んでいるスキン
   const [secrets, setSecrets] = useState(() => loadSecretSkins()) // 解放した隠しキャラクター
   const [cmd, setCmd] = useState({ keys: [], msg: '' }) // コマンド入力画面の入力中のキー
+  const [practiceRage, setPracticeRage] = useState(false) // 練習：ステージ2の怒り状態
+  const [practiceLast, setPracticeLast] = useState(null) // 練習：さっきの結果
   const cmdBufRef = useRef([])
   const cmdBackRef = useRef('title') // コマンド入力画面から戻る先
 
@@ -978,11 +1012,33 @@ export default function App() {
     setResult(next)
   }
 
+  // ===== 練習モード =====
+  const openPractice = () => {
+    screenRef.current = 'practice'
+    setScreen('practice')
+  }
+  const startPractice = (st, key) => {
+    const d = diffRef.current
+    const g = createGame(d)
+    g.bombs = g.skin?.fx1?.bomb ?? 0
+    if (st === 1) {
+      const info = PRACTICE1.find((x) => x.key === key)
+      g.practice = { stage: 1, key, name: info.name, hits: 0, since: 0, best: 0 }
+      g.boss.phase = info.phase
+      g.boss.fire = g.boss.fire2 = g.boss.fire3 = 1
+      g.banner = 2
+    } else startPractice2(g, key, practiceRage)
+    gameRef.current = g
+    keysRef.current.clear()
+    screenRef.current = 'playing'
+    setScreen('playing')
+  }
+
   const startEndless = () => start(ENDLESS, 1)
   // エンドレスを終える（次のフレームで結果画面へ）
   const quitEndless = () => {
     const g = gameRef.current
-    if (g?.endless && screenRef.current === 'playing') g.quitReq = true
+    if ((g?.endless || g?.practice) && screenRef.current === 'playing') g.quitReq = true
   }
 
   const toTitle = () => {
@@ -1003,7 +1059,11 @@ export default function App() {
       const g = gameRef.current
       if (screenRef.current === 'playing') {
         const end = g.stage === 1 ? update(g, dt, keysRef.current) : updateBattle(g, dt, keysRef.current)
-        if (end) {
+        if (end && g.practice) {
+          setPracticeLast({ ...g.practice, time: g.time, diff: g.diff.label })
+          screenRef.current = 'practice'
+          setScreen('practice')
+        } else if (end) {
           const best = loadBest(g.diff, g.stage)
           const newBest = g.score > best
           if (newBest) saveBest(g.diff, g.stage, g.score)
@@ -1074,6 +1134,16 @@ export default function App() {
           setStage(e.key === 'ArrowUp' ? 1 : 2)
         } else if (e.key === 'c' || e.key === 'C') openCollection()
         else if (e.key === 'k' || e.key === 'K') openCommand()
+        else if (e.key === 'p' || e.key === 'P') openPractice()
+        return
+      }
+      if (scr === 'practice') {
+        if (e.key === 'Escape') toTitle()
+        else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+          const list = Object.values(DIFFICULTIES)
+          const i = list.indexOf(diffRef.current) + (e.key === 'ArrowRight' ? 1 : -1)
+          setDiff(list[Math.max(0, Math.min(list.length - 1, i))])
+        }
         return
       }
       if (scr === 'collection') {
@@ -1107,7 +1177,7 @@ export default function App() {
         else if (e.key === 'Escape') toTitle()
         return
       }
-      if (e.key === 'Escape' && gameRef.current.endless) {
+      if (e.key === 'Escape' && (gameRef.current.endless || gameRef.current.practice)) {
         quitEndless()
         return
       }
@@ -1184,8 +1254,8 @@ export default function App() {
           onPointerCancel={onPointerUp}
         />
 
-        {screen === 'playing' && gameRef.current?.endless && (
-          <button className="quit-btn" onClick={quitEndless} title="エンドレスを終了（Esc）">
+        {screen === 'playing' && (gameRef.current?.endless || gameRef.current?.practice) && (
+          <button className="quit-btn" onClick={quitEndless} title="終了（Esc）">
             終了
           </button>
         )}
@@ -1256,9 +1326,62 @@ export default function App() {
             <button className="secondary" onClick={openCollection}>
               🏆 称号・着せ替え（{titles.size}/{TITLES.length}）
             </button>
+            <button className="secondary" onClick={openPractice}>
+              🎯 攻撃の練習（P）
+            </button>
             <button className="secondary" onClick={openCommand}>
               🔑 コマンド入力（K）
             </button>
+          </div>
+        )}
+
+        {screen === 'practice' && (
+          <div className="overlay practice">
+            <h2>🎯 攻撃の練習</h2>
+            <p className="sub">好きな攻撃を 何度でも。残機・HPは減らず、被弾した回数だけ数えるよ</p>
+            <div className="difficulty">
+              {Object.values(DIFFICULTIES).map((d) => (
+                <button
+                  key={d.key}
+                  className={`diff-btn ${d.key}${diff.key === d.key ? ' selected' : ''}`}
+                  onClick={() => setDiff(d)}
+                >
+                  {d.label}
+                </button>
+              ))}
+            </div>
+            {practiceLast && (
+              <p className="practice-last">
+                さっきの練習：{practiceLast.name}（{practiceLast.diff}）{' '}
+                {practiceLast.stage === 1
+                  ? `${practiceLast.time.toFixed(1)}秒 ／ 被弾 ${practiceLast.hits}回 ／ ノーミス最長 ${practiceLast.best.toFixed(1)}秒`
+                  : `成功 ${practiceLast.clean}/${practiceLast.tries}回 ／ 被弾 ${practiceLast.hits}回`}
+              </p>
+            )}
+            <h3>STAGE 1 弾幕</h3>
+            <div className="practice-grid">
+              {PRACTICE1.map((a) => (
+                <button key={a.key} className="practice-btn" onClick={() => startPractice(1, a.key)}>
+                  <span>{a.name}</span>
+                  <span className="best">{a.note}</span>
+                </button>
+              ))}
+            </div>
+            <h3>STAGE 2 相手のターン</h3>
+            <label className="practice-rage">
+              <input type="checkbox" checked={practiceRage} onChange={(e) => setPracticeRage(e.target.checked)} />
+              怒り状態（ボスのHP半分以下：別の攻撃が重なる）
+            </label>
+            <div className="practice-grid">
+              {PRACTICE2.map((a) => (
+                <button key={a.key} className="practice-btn" onClick={() => startPractice(2, a.key)}>
+                  <span>{a.name}</span>
+                  <span className="best">{a.note}</span>
+                </button>
+              ))}
+            </div>
+            <button onClick={toTitle}>もどる</button>
+            <p className="hint">←→ で難易度 ／ 練習中は Esc・終了ボタンで ここに戻る ／ Esc でタイトルへ</p>
           </div>
         )}
 

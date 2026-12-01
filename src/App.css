@@ -602,3 +602,64 @@
   cursor: pointer;
   z-index: 2;
 }
+
+/* ===== 攻撃の練習 ===== */
+.overlay.practice {
+  background: rgba(8, 8, 24, 0.92);
+}
+
+.overlay.practice h2 {
+  margin: 4px 0 0;
+  font-size: 20px;
+  color: #7ff6ff;
+}
+
+.overlay.practice h3 {
+  margin: 10px 0 0;
+  font-size: 15px;
+  color: #ff8fb8;
+}
+
+.overlay .practice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 6px;
+  width: 100%;
+  max-width: 420px;
+}
+
+.overlay .practice-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 8px 6px;
+  font-size: 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  border: 1px solid rgba(127, 246, 255, 0.35);
+}
+
+.overlay .practice-btn:hover {
+  background: rgba(127, 246, 255, 0.2);
+}
+
+.overlay .practice-btn .best {
+  font-size: 11px;
+  font-weight: 400;
+  opacity: 0.75;
+}
+
+.overlay .practice-rage {
+  font-size: 13px;
+  color: #ffb0b0;
+  cursor: pointer;
+}
+
+.overlay .practice-last {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #fff3a0;
+}
