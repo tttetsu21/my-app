@@ -300,15 +300,15 @@ export const SKINS = {
   usagiPink: { key: 'usagiPink', name: 'まつおかうさぎ', tier: 2, secret: true, img: 'usagiPink', size: 34, color: '#ffd6f0', fx: { hp: 10, atk: 5 }, fxText: '基礎HP+10・こうげき+5', fx1: { phaseGuard: 3 }, fx1Text: 'ノーダメで フェーズ突破 → 3秒無敵' },
   usagiPurple: { key: 'usagiPurple', name: 'まつおか毒うさぎ', tier: 2, secret: true, img: 'usagiPurple', size: 34, color: '#a86bff', fx: { poison: 4 }, fxText: '攻撃するたび 毒（毎ターン4ダメージ・重ねがけ可）', fx1: { bomb: 2 }, fx1Text: 'ボム2個＋ボムが落ちてくる（Xで使う）' },
   usagiGold: { key: 'usagiGold', name: '金まつおかうさぎ', tier: 3, secret: true, img: 'usagiGold', size: 36, color: '#ffd84d', glow: true, trail: true, fx: { extraTurn: true }, fxText: 'ノーダメージで よけきると 次は2回行動', fx1: { shields: true }, fx1Text: '体の左右に 弾を防ぐシールド' },
-  // 四季のキャラクター（入手方法は未定。unreleased：解放されるまで着せ替え画面に出さない）
+  // 四季のキャラクター（「まつおかうさぎ」で遊んで手に入る称号で解放。titles.js を参照）
   //   fx1 … spring：おにぎり・★1装備が出ない / stackEquip：同じ装備を重ねて持てる
   //         autumn：アイテムのドロップ率2倍＋15秒ごとにアイテム / winter：被弾すると50%で装備のレア度+1
   //   fx  … missHeal：攻撃ミスで最大HPのこの割合だけ回復 / hpAtk：HPのこの割合だけ攻撃力アップ
   //         itemAgain：アイテムを使ってももう1回動ける / freeze：攻撃時この確率で敵を凍結（敵のターンをとばす）
-  spring: { key: 'spring', name: '春', tier: 3, secret: true, unreleased: true, shape: 'wing', color: '#ffb3d1', color2: '#b8ffb0', glow: true, trail: true, fx1: { spring: true }, fx1Text: '高レアのアイテム・装備が出やすい（おにぎり・★1装備が出ない）', fx: { missHeal: 0.5 }, fxText: '攻撃をミスすると 最大HPの50%回復' },
-  summer: { key: 'summer', name: '夏', tier: 3, secret: true, unreleased: true, shape: 'delta', color: '#ffd84d', color2: '#3dc8ff', glow: true, trail: true, fx1: { stackEquip: true }, fx1Text: '同じ装備を 重ねて持てる（×n）', fx: { hpAtk: 0.2 }, fxText: '今のHPの20%分 こうげきアップ' },
-  autumn: { key: 'autumn', name: '秋', tier: 3, secret: true, unreleased: true, shape: 'wing', color: '#ff8a3d', color2: '#ffd56b', glow: true, trail: true, fx1: { autumn: 15 }, fx1Text: 'アイテムのドロップ率2倍＋15秒ごとにアイテム', fx: { itemAgain: true }, fxText: 'アイテムを使っても もう1回動ける' },
-  winter: { key: 'winter', name: '冬', tier: 3, secret: true, unreleased: true, shape: 'gem', color: '#d8f6ff', color2: '#7fb8ff', glow: true, trail: true, fx1: { winter: 0.5 }, fx1Text: '被弾すると 50%で 武器か防具の レア度+1', fx: { freeze: 0.25 }, fxText: '攻撃時 25%で 敵を凍結（相手のターンをとばす）' },
+  spring: { key: 'spring', name: '春', tier: 3, shape: 'wing', color: '#ffb3d1', color2: '#b8ffb0', glow: true, trail: true, fx1: { spring: true }, fx1Text: '高レアのアイテム・装備が出やすい（おにぎり・★1装備が出ない）', fx: { missHeal: 0.5 }, fxText: '攻撃をミスすると 最大HPの50%回復' },
+  summer: { key: 'summer', name: '夏', tier: 3, shape: 'delta', color: '#ffd84d', color2: '#3dc8ff', glow: true, trail: true, fx1: { stackEquip: true }, fx1Text: '同じ装備を 重ねて持てる（×n）', fx: { hpAtk: 0.2 }, fxText: '今のHPの20%分 こうげきアップ' },
+  autumn: { key: 'autumn', name: '秋', tier: 3, shape: 'wing', color: '#ff8a3d', color2: '#ffd56b', glow: true, trail: true, fx1: { autumn: 15 }, fx1Text: 'アイテムのドロップ率2倍＋15秒ごとにアイテム', fx: { itemAgain: true }, fxText: 'アイテムを使っても もう1回動ける' },
+  winter: { key: 'winter', name: '冬', tier: 3, shape: 'gem', color: '#d8f6ff', color2: '#7fb8ff', glow: true, trail: true, fx1: { winter: 0.5 }, fx1Text: '被弾すると 50%で 武器か防具の レア度+1', fx: { freeze: 0.25 }, fxText: '攻撃時 25%で 敵を凍結（相手のターンをとばす）' },
   usagiMacho: { key: 'usagiMacho', name: 'むきおかうさぎ', tier: 4, secret: true, img: 'usagiMacho', size: 44, color: '#ffc8ec', color2: '#ffffff', glow: true, trail: true, fx: { atk: 20, damageCut: 0.5 }, fxText: 'こうげき+20・被ダメージ50%カット', fx1: { graze: 80, damageCut: 0.5 }, fx1Text: '弾を80回 かすめるたび 残機+1・被弾しても 残機は半分だけ減る' },
 }
 

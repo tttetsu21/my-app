@@ -114,7 +114,7 @@ export const TITLES = [
     key: 'hardNomiss',
     name: '伝説の回避王',
     tier: 4,
-    skin: 'rainbow',
+    skin: null, // レインボーは「虹をかける筋肉」で解放するようになった
     cond: 'ハードでステージ1をノーミスでクリアする',
     check: (g, end) => g.stage === 1 && end === 'clear' && g.hard && !g.stats.missed,
   },
@@ -126,7 +126,63 @@ export const TITLES = [
     cond: 'ハードでステージ2を、HPを半分より減らさずにクリアする',
     check: (g, end) => g.stage === 2 && end === 'clear' && g.hard && g.battle.minHp > g.battle.maxHp / 2,
   },
+  // ===== 隠しキャラクターで遊んで手に入る称号 =====
+  // 四季：「まつおかうさぎ」で
+  {
+    key: 'spring',
+    name: '春の訪れ',
+    tier: 3,
+    skin: 'spring',
+    cond: '「まつおかうさぎ」で ノーマル以上のステージ1を ノーミスでクリアする',
+    check: (g, end) => withSkin(g, 'usagiPink') && g.stage === 1 && end === 'clear' && !g.easy && !g.stats.missed,
+  },
+  {
+    key: 'summer',
+    name: '夏の陽ざし',
+    tier: 3,
+    skin: 'summer',
+    cond: '「まつおかうさぎ」で ノーマル以上のステージ2を ノーミス（HPが一度も減らない）でクリアする',
+    check: (g, end) => withSkin(g, 'usagiPink') && g.stage === 2 && end === 'clear' && !g.easy && g.battle.minHp >= g.battle.maxHp,
+  },
+  {
+    key: 'autumn',
+    name: '実りの秋',
+    tier: 3,
+    skin: 'autumn',
+    cond: '「まつおかうさぎ」で ステージ1（どの難易度でもOK）で スコア 100,000 点以上',
+    check: (g) => withSkin(g, 'usagiPink') && g.stage === 1 && g.score >= 100000,
+  },
+  {
+    key: 'winter',
+    name: '冬の静けさ',
+    tier: 3,
+    skin: 'winter',
+    cond: '「まつおかうさぎ」で ステージ2（どの難易度でもOK）で スコア 100,000 点以上',
+    check: (g) => withSkin(g, 'usagiPink') && g.stage === 2 && g.score >= 100000,
+  },
+  // 「むきおかうさぎ」で
+  {
+    key: 'macho1',
+    name: '金剛の速攻',
+    tier: 4,
+    skin: 'diamond',
+    cond: '「むきおかうさぎ」で ハードのステージ1を 80秒以内にクリアする',
+    check: (g, end) => withSkin(g, 'usagiMacho') && g.stage === 1 && end === 'clear' && g.hard && !g.endless && g.time <= 80,
+  },
+  {
+    key: 'macho2',
+    name: '虹をかける筋肉',
+    tier: 4,
+    skin: 'rainbow',
+    cond: '「むきおかうさぎ」で ハードのステージ2を アイテムを使わずにクリアする',
+    check: (g, end) => withSkin(g, 'usagiMacho') && g.stage === 2 && end === 'clear' && g.hard && g.battle.itemsUsed === 0,
+  },
 ]
+
+// そのスキン（着せ替え）で遊んでいるか
+function withSkin(g, key) {
+  return g.skin?.key === key
+}
 
 // 称号の★の色（装備のレア度と同じ色づかい）
 export const TIER_COLORS = { 1: '#e0e0e0', 2: '#5cb8ff', 3: '#c58bff', 4: '#ffd84d' }
@@ -137,7 +193,7 @@ const SCORE_TITLES = [
   { key: 'score1', name: 'スコアハンター', tier: 1, skin: 'bronze', score: 10000 },
   { key: 'score2', name: 'ハイスコアラー', tier: 2, skin: 'silver', score: 30000 },
   { key: 'score3', name: 'スコアマスター', tier: 3, skin: 'gold', score: 50000 },
-  { key: 'score4', name: 'スコアの王者', tier: 4, skin: 'diamond', score: 70000 },
+  { key: 'score4', name: 'スコアの王者', tier: 4, skin: null, score: 70000 }, // ダイヤモンドは「金剛の速攻」で解放するようになった
 ]
 for (const t of SCORE_TITLES) {
   TITLES.push({
@@ -151,7 +207,7 @@ TITLES.sort((a, b) => a.tier - b.tier)
 
 // まだ持っていない、次のスコア称号（なければ null）
 export function nextScoreTitle(owned) {
-  return TITLES.find((t) => t.score && !owned.has(t.key)) ?? null
+  return TITLES.find((t) => t.score && t.skin && !owned.has(t.key)) ?? null
 }
 
 // ===== 保存（使えない環境でも落ちないように try/catch） =====

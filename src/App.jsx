@@ -1564,7 +1564,8 @@ export default function App() {
                     </span>
                     <span className="title-name">{got ? `「${t.name}」` : '？？？'}</span>
                     <span className="title-cond">
-                      {t.cond} → {SKINS[t.skin].name}
+                      {t.cond}
+                      {t.skin && ` → ${SKINS[t.skin].name}`}
                     </span>
                   </li>
                 )
@@ -1622,9 +1623,11 @@ export default function App() {
                 {result.newTitles.map((t) => (
                   <p key={t.key}>
                     <span style={{ color: TIER_COLORS[t.tier] }}>{'★'.repeat(t.tier)}</span>「{t.name}」
-                    <span className="unlock">
-                      → スキン「{SKINS[t.skin].name}」解放！
-                    </span>
+                    {t.skin && (
+                      <span className="unlock">
+                        → スキン「{SKINS[t.skin].name}」解放！
+                      </span>
+                    )}
                   </p>
                 ))}
                 <button className="secondary" onClick={openCollection}>
