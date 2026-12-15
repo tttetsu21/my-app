@@ -124,9 +124,13 @@ export function startPractice2(g, key, rage) {
 
 // 練習中の被弾：HPは減らさず回数だけ数える。ふつうはHPを減らして、倒れたら true
 // x, y はダメージ表示の位置
+// 攻撃をミスするたびに上がるこうげき力（重ねがけできる）
+const MISS_ATK = 20
+
 function hurt(g, dmg, x, y) {
   const bt = g.battle
   bt.turnHit = true
+  bt.missAtk = 0 // 被弾すると、ミスでためたこうげき力は消える
   burst(g, x, y, '#ffffff', 16)
   if (g.practice) {
     g.practice.hits += 1
@@ -192,6 +196,7 @@ export function startBattle(g) {
     hp,
     maxHp: hp,
     atk: fx.atkDouble ? (baseAtk + 10) * 2 : baseAtk,
+    missAtk: 0, // 攻撃をミスするたび +MISS_ATK（ダメージを与えるか被弾で 0 にもどる）
     shields: fx.shieldStart ?? 0, // レインボー：ダメージを1回無効にするシールド
     fx,
     poison: [], // 毒：1つずつ残りターン数
@@ -452,7 +457,9 @@ function strike(g) {
   const juiced = bt.critNext // ジュース：次の攻撃がクリティカル＋威力2倍
   const critical = dist < zone || juiced
   bt.critNext = false
-  const max = lv(g, 22, 20, 18) + bt.atk + Math.floor(bt.hp * (bt.fx.hpAtk ?? 0))
+  const max = lv(g, 22, 20, 18) + bt.atk + bt.missAtk + Math.floor(bt.hp * (bt.fx.hpAtk ?? 0))
+  const stacked = bt.missAtk
+  bt.missAtk = 0 // ダメージを与えたらリセット
   const dmg = Math.max(1, Math.round(max * (critical ? 1.25 : 1 - dist * 0.85) * (juiced ? 2 : 1)))
   const boss = bt.boss
   boss.hp = Math.max(0, boss.hp - dmg)
@@ -472,6 +479,7 @@ function strike(g) {
     : critical
       ? `クリティカル！\n${dmg} の ダメージ！`
       : `${dmg} の ダメージ！`
+  if (stacked) bt.text = `くやしさパワー こうげき+${stacked}！\n` + bt.text
   // 冬：一定の確率で敵を凍らせる（次の敵のターンをとばす）
   bt.frozen = boss.hp > 0 && Math.random() < (bt.fx.freeze ?? 0)
   if (bt.frozen) {
@@ -684,11 +692,13 @@ export function updateBattle(g, dt, keys) {
     // ゲージのカーソルが左から右へ動く。端まで行ったらミス
     bt.gauge += lv(g, 0.6, 0.75, 0.95) * dt
     if (bt.gauge >= 1) {
-      showMessage(bt, 'ミス！', 'enemy', 1.2)
+      bt.missAtk += MISS_ATK
+      showMessage(bt, `ミス！ くやしさで こうげき+${bt.missAtk}！`, 'enemy', 1.2)
+      popup(g, 300, 470, `こうげき+${MISS_ATK}`, '#ffb36b')
       if (bt.fx.missHeal && bt.hp < bt.maxHp) {
         // 春：攻撃をミスすると最大HPの50%回復
         heal(g, Math.floor(bt.maxHp * bt.fx.missHeal), 470)
-        bt.text = 'ミス！ …でも 春の風で HPが 回復した！'
+        bt.text = `ミス！ くやしさで こうげき+${bt.missAtk}！\n…でも 春の風で HPが 回復した！`
       }
     }
   } else if (bt.state === 'hit') {
@@ -1365,6 +1375,10 @@ export function drawBattle(ctx, g, screen) {
   ctx.fillRect(74, 484, (180 * bt.hp) / bt.maxHp, 16)
   ctx.fillStyle = '#ffffff'
   ctx.fillText(`${bt.hp} / ${bt.maxHp}`, 266, 497)
+  if (bt.missAtk) {
+    ctx.fillStyle = '#ffb36b'
+    ctx.fillText(`⚔+${bt.missAtk}`, bt.fx.shieldStart ? 420 : 370, 497)
+  }
   if (bt.fx.shieldStart) {
     ctx.fillStyle = `hsl(${(boss.t * 120) % 360},100%,75%)`
     ctx.fillText(`🛡×${bt.shields}`, 370, 497)

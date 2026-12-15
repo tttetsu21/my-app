@@ -54,7 +54,7 @@ import {
 } from './titles.js'
 import { startBattle, updateBattle, drawBattle, battleKey, battlePointer, PRACTICE2, startPractice2 } from './stage2.js'
 import { SECRETS, CMD_KEYS, keyLabel, commandText, secretFor, matchCommand, loadSecretSkins, unlockSecretSkin } from './secret.js'
-import { REWARDS, REWARD_TIERS, rollRewards, NO_PERKS, perkSummary, rewardRank, nextRank } from './rewards.js'
+import { REWARDS, REWARD_TIERS, REWARD_PICKS, rollRewards, NO_PERKS, perkSummary, rewardRank, nextRank } from './rewards.js'
 
 // ===== ステージ1の設定 =====
 const PHASES = ['スパイラル', 'リング＆狙い撃ち', 'カーブ旋風', '花火', '二重スパイラル']
@@ -1141,18 +1141,23 @@ export default function App() {
     start(diffRef.current, 2, res.items, res.equips, res.perks)
   }
 
-  // ステージ1クリア報酬を選ぶ（1回だけ）
+  // ステージ1クリア報酬を選ぶ（REWARD_PICKS 個まで）
   const pickReward = (i) => {
     const res = resultRef.current
     if (!res?.rewardChoices || res.reward) return
     const key = res.rewardChoices[i]
-    if (!key) return
+    if (!key || res.picked.includes(key) || !REWARDS[key].can(res)) return
     const s = { items: { ...res.items }, equips: { ...res.equips }, perks: { ...res.perks } }
     const msg = REWARDS[key].apply(s, res.rewardRank)
     // 報酬で装備が強くなって条件を満たす称号もある
     const earned = checkRewardTitles({ stage: 1, skin: res.skin, equips: s.equips })
     if (earned.length) setTitles(loadTitles())
-    const next = { ...res, ...s, reward: key, rewardMsg: msg, newTitles: [...res.newTitles, ...earned] }
+    const picked = [...res.picked, key]
+    // 選んだ数が上限か、残りがもう受け取れないなら選び終わり
+    const left = res.rewardChoices.filter((k) => !picked.includes(k) && REWARDS[k].can(s))
+    const done = picked.length >= REWARD_PICKS || left.length === 0
+    const rewardMsg = res.rewardMsg ? `${res.rewardMsg}\n${msg}` : msg
+    const next = { ...res, ...s, picked, reward: done, rewardMsg, newTitles: [...res.newTitles, ...earned] }
     resultRef.current = next
     setResult(next)
   }
@@ -1245,7 +1250,8 @@ export default function App() {
           if (g.stage === 1 && end === 'clear') {
             res.rewardRank = rewardRank(g.score)
             res.rewardChoices = rollRewards(res, res.rewardRank)
-            res.reward = null
+            res.reward = false // 選び終わったら true
+            res.picked = []
           }
           resultRef.current = res
           screenRef.current = end
@@ -1728,7 +1734,10 @@ export default function App() {
             {stage1Over && <p className="sub">拾ったアイテム・装備は ステージ2に持っていけるよ</p>}
             {stage1Clear && result.rewardChoices?.length > 0 && (
               <div className="rewards">
-                <strong>🎁 クリア報酬を 1つ 選ぼう</strong>
+                <strong>
+                  🎁 クリア報酬を {REWARD_PICKS}つ 選ぼう
+                  {!result.reward && `（あと ${REWARD_PICKS - result.picked.length}つ）`}
+                </strong>
                 <p className="reward-rank">
                   報酬ランク{' '}
                   <span style={{ color: result.rewardRank.color }}>{result.rewardRank.label}</span>
@@ -1742,23 +1751,28 @@ export default function App() {
                 {result.rewardChoices.map((key, i) => {
                   const r = REWARDS[key]
                   const tier = REWARD_TIERS[r.tier]
-                  const chosen = result.reward === key
+                  const chosen = result.picked.includes(key)
+                  const blocked = !chosen && (result.reward || !r.can(result))
                   return (
                     <button
                       key={key}
                       className={`reward${chosen ? ' chosen' : ''}`}
                       style={{ borderColor: tier.color }}
-                      disabled={!!result.reward && !chosen}
+                      disabled={blocked}
                       onClick={() => pickReward(i)}
                     >
                       <span className="reward-name" style={{ color: tier.color }}>
                         {i + 1}. {r.name}
                       </span>
-                      <span className="reward-desc">{r.desc}</span>
+                      <span className="reward-desc">{!chosen && !result.reward && !r.can(result) ? 'もう受け取れない' : r.desc}</span>
                     </button>
                   )
                 })}
-                {result.rewardMsg && <p className="reward-msg">{result.rewardMsg}</p>}
+                {result.rewardMsg && (
+                  <p className="reward-msg" style={{ whiteSpace: 'pre-line' }}>
+                    {result.rewardMsg}
+                  </p>
+                )}
               </div>
             )}
             {(stage1Clear || stage1Over) && (
