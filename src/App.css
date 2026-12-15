@@ -573,6 +573,12 @@
   color: #fff3a0;
 }
 
+/* キャラクターの使用回数 */
+.overlay .skin-uses {
+  font-size: 9px;
+  color: #9fd8ff;
+}
+
 /* エンドレスモード */
 .overlay .endless-btn {
   display: flex;

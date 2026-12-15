@@ -6,6 +6,7 @@ import { loadSecretSkins } from './secret.js'
 
 const TITLES_KEY = 'kanadoo-titles'
 const SKIN_KEY = 'kanadoo-skin'
+const SKIN_USES_KEY = 'kanadoo-skin-uses'
 
 // check(g, end) が true なら獲得。g はゲーム状態、end は 'clear' か 'over'
 // s1 / s2 はステージ1・2のどちらを遊んだか
@@ -250,6 +251,28 @@ export function loadSkin() {
     /* 読めなければ default */
   }
   return 'default'
+}
+
+// キャラクター（スキン）ごとの使用回数：{ スキンのキー: 回数 }
+export function loadSkinUses() {
+  try {
+    const obj = JSON.parse(localStorage.getItem(SKIN_USES_KEY) ?? '{}')
+    return obj && typeof obj === 'object' ? obj : {}
+  } catch {
+    return {}
+  }
+}
+
+// そのキャラクターで1回遊んだことを記録して、新しい回数の表を返す
+export function addSkinUse(key) {
+  const uses = loadSkinUses()
+  uses[key] = (uses[key] ?? 0) + 1
+  try {
+    localStorage.setItem(SKIN_USES_KEY, JSON.stringify(uses))
+  } catch {
+    /* 保存できなくてもゲームは続ける */
+  }
+  return uses
 }
 
 export function saveSkin(key) {

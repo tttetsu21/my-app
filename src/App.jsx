@@ -45,6 +45,8 @@ import {
   loadTitles,
   loadSkin,
   saveSkin,
+  loadSkinUses,
+  addSkinUse,
   skinUnlocked,
   checkTitles,
   checkRewardTitles,
@@ -1032,6 +1034,7 @@ export default function App() {
   const [perfects, setPerfects] = useState(() => loadPerfects()) // ノーダメージでクリアしたステージ
   const [skinKey, setSkinKey] = useState(() => loadSkin()) // 選んでいるスキン
   const [secrets, setSecrets] = useState(() => loadSecretSkins()) // 解放した隠しキャラクター
+  const [skinUses, setSkinUses] = useState(() => loadSkinUses()) // キャラクターごとの使用回数
   const [cmd, setCmd] = useState({ keys: [], msg: '' }) // コマンド入力画面の入力中のキー
   const [practiceRage, setPracticeRage] = useState(false) // 練習：ステージ2の怒り状態
   const [practiceLast, setPracticeLast] = useState(null) // 練習：さっきの結果
@@ -1111,6 +1114,7 @@ export default function App() {
     g.perks = { ...perks }
     g.bombs = g.skin?.fx1?.bomb ?? 0 // まつおか毒うさぎ：ボム
     if (st === 2) startBattle(g)
+    if (g.skin) setSkinUses(addSkinUse(g.skin.key)) // 使ったキャラの使用回数（練習モードは数えない）
     gameRef.current = g
     keysRef.current.clear()
     screenRef.current = 'playing'
@@ -1582,6 +1586,7 @@ export default function App() {
                     </span>
                     <span className="skin-stars">{skin.secret ? '隠し' : skin.tier ? '★'.repeat(skin.tier) : 'はじめから'}</span>
                     <span className="skin-rate">スコア×{SKIN_SCORE[skin.tier ?? 0]}</span>
+                    {unlocked && <span className="skin-uses">使用 {skinUses[skin.key] ?? 0}回</span>}
                     {unlocked && skin.fx1Text && <span className="skin-fx">ST1：{skin.fx1Text}</span>}
                     {unlocked && skin.fxText && <span className="skin-fx">ST2：{skin.fxText}</span>}
                   </button>

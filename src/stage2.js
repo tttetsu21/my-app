@@ -433,7 +433,7 @@ function eatItem(g, key) {
     bt.hp === bt.maxHp ? `${item.name}を ${item.verb}！\nHPが 満タンに なった！` : `${item.name}を ${item.verb}！\nHPが ${healed} 回復した。`
   if (item.crit) {
     bt.critNext = true
-    text = `${item.name}を ${item.verb}！ HPが ${healed} 回復。\n次の攻撃が 必ず クリティカルに なる！`
+    text = `${item.name}を ${item.verb}！ HPが ${healed} 回復。\n次の攻撃が クリティカル＆威力2倍に なる！`
   }
   if (bt.fx.itemAgain) {
     // 秋：アイテムを使っても、もう1回動ける
@@ -449,10 +449,11 @@ function strike(g) {
   const dist = Math.abs(bt.gauge - 0.5) * 2 // 0 = ど真ん中, 1 = 端
   const zone = 0.06 * bt.critZone
   if (dist < zone) bt.crits += 1 // 称号の記録はジュースなしのクリティカルだけ
-  const critical = dist < zone || bt.critNext
+  const juiced = bt.critNext // ジュース：次の攻撃がクリティカル＋威力2倍
+  const critical = dist < zone || juiced
   bt.critNext = false
   const max = lv(g, 22, 20, 18) + bt.atk + Math.floor(bt.hp * (bt.fx.hpAtk ?? 0))
-  const dmg = Math.max(1, Math.round(max * (critical ? 1.25 : 1 - dist * 0.85)))
+  const dmg = Math.max(1, Math.round(max * (critical ? 1.25 : 1 - dist * 0.85) * (juiced ? 2 : 1)))
   const boss = bt.boss
   boss.hp = Math.max(0, boss.hp - dmg)
   if (bt.fx.poison) bt.poison.push(POISON_TURNS) // まつおか毒うさぎ：攻撃するたびに毒が1つ増える
@@ -466,7 +467,11 @@ function strike(g) {
   popup(g, BOSS2_POS.x, BOSS2_POS.y - 60, critical ? `${dmg}!!` : String(dmg), critical ? '#fff3a0' : '#ff6b6b')
   bt.state = 'hit'
   bt.timer = 0.9
-  bt.text = critical ? `クリティカル！\n${dmg} の ダメージ！` : `${dmg} の ダメージ！`
+  bt.text = juiced
+    ? `ジュースパワー！ クリティカル！\n${dmg} の ダメージ！`
+    : critical
+      ? `クリティカル！\n${dmg} の ダメージ！`
+      : `${dmg} の ダメージ！`
   // 冬：一定の確率で敵を凍らせる（次の敵のターンをとばす）
   bt.frozen = boss.hp > 0 && Math.random() < (bt.fx.freeze ?? 0)
   if (bt.frozen) {

@@ -124,11 +124,11 @@ export function lv(g, easy, normal, hard) {
 
 // ===== アイテム =====
 // heal: 回復量（Infinity で全回復）/ chance: ドロップしたときにこのアイテムになる割合（合計1）
-// crit: 使うと次の攻撃が必ずクリティカルになる / verb: 使ったときのメッセージ
+// crit: 使うと次の攻撃が必ずクリティカル＋威力2倍になる / verb: 使ったときのメッセージ
 export const ITEMS = {
   onigiri: { key: 'onigiri', name: 'おにぎり', heal: 12, chance: 0.5, desc: 'HPを12回復', verb: '食べた' },
   dango: { key: 'dango', name: 'だんご', heal: 20, chance: 0.25, desc: 'HPを20回復', verb: '食べた' },
-  juice: { key: 'juice', name: 'ジュース', heal: 5, crit: true, chance: 0.13, desc: '次の攻撃がクリティカル', verb: '飲んだ' },
+  juice: { key: 'juice', name: 'ジュース', heal: 5, crit: true, chance: 0.13, desc: '次の攻撃がクリティカル＆威力2倍', verb: '飲んだ' },
   cake: { key: 'cake', name: 'ケーキ', heal: Infinity, chance: 0.12, desc: 'HPを全回復', verb: '食べた' },
 }
 // アイテムを1つも持っていない状態
