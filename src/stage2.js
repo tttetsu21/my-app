@@ -124,13 +124,10 @@ export function startPractice2(g, key, rage) {
 
 // 練習中の被弾：HPは減らさず回数だけ数える。ふつうはHPを減らして、倒れたら true
 // x, y はダメージ表示の位置
-// 攻撃をミスするたびに上がるこうげき力（重ねがけできる）
-const MISS_ATK = 20
-
 function hurt(g, dmg, x, y) {
   const bt = g.battle
   bt.turnHit = true
-  bt.missAtk = 0 // 被弾すると、ミスでためたこうげき力は消える
+  bt.missAtk = 0 // まつおこうさぎ：被弾すると、ミスでためたこうげき力は消える
   burst(g, x, y, '#ffffff', 16)
   if (g.practice) {
     g.practice.hits += 1
@@ -196,7 +193,7 @@ export function startBattle(g) {
     hp,
     maxHp: hp,
     atk: fx.atkDouble ? (baseAtk + 10) * 2 : baseAtk,
-    missAtk: 0, // 攻撃をミスするたび +MISS_ATK（ダメージを与えるか被弾で 0 にもどる）
+    missAtk: 0, // まつおこうさぎ：攻撃をミスするたび +fx.missAtk（ダメージを与えるか被弾で 0 にもどる）
     shields: fx.shieldStart ?? 0, // レインボー：ダメージを1回無効にするシールド
     fx,
     poison: [], // 毒：1つずつ残りターン数
@@ -692,13 +689,16 @@ export function updateBattle(g, dt, keys) {
     // ゲージのカーソルが左から右へ動く。端まで行ったらミス
     bt.gauge += lv(g, 0.6, 0.75, 0.95) * dt
     if (bt.gauge >= 1) {
-      bt.missAtk += MISS_ATK
-      showMessage(bt, `ミス！ くやしさで こうげき+${bt.missAtk}！`, 'enemy', 1.2)
-      popup(g, 300, 470, `こうげき+${MISS_ATK}`, '#ffb36b')
+      if (bt.fx.missAtk) {
+        // まつおこうさぎ：ミスするたび こうげき力がたまる（重ねがけ可）
+        bt.missAtk += bt.fx.missAtk
+        showMessage(bt, `ミス！ くやしさで こうげき+${bt.missAtk}！`, 'enemy', 1.2)
+        popup(g, 300, 470, `こうげき+${bt.fx.missAtk}`, '#ffb36b')
+      } else showMessage(bt, 'ミス！', 'enemy', 1.2)
       if (bt.fx.missHeal && bt.hp < bt.maxHp) {
         // 春：攻撃をミスすると最大HPの50%回復
         heal(g, Math.floor(bt.maxHp * bt.fx.missHeal), 470)
-        bt.text = `ミス！ くやしさで こうげき+${bt.missAtk}！\n…でも 春の風で HPが 回復した！`
+        bt.text = 'ミス！ …でも 春の風で HPが 回復した！'
       }
     }
   } else if (bt.state === 'hit') {

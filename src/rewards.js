@@ -1,10 +1,8 @@
 // ===== ステージ1クリア報酬 =====
-// クリアすると、下の中からランダムに3つ出てきて、REWARD_PICKS 個 選べる
+// クリアすると、下の中からランダムに3つ出てきて、1つ選べる（まつおこうさぎは fx1.rewardPicks 個）
 // tier: 報酬の格（1〜3）。高いほど出にくい / can: 選択肢に出せるか / apply: もらう（メッセージを返す）
 // 報酬を受け取る s は { items, equips, perks }。perks はステージ2で効く特殊効果
 import { ITEMS, ITEM_MAX, EQUIPS, RARITIES, equipStars } from './shared.js'
-
-export const REWARD_PICKS = 2
 
 export const REWARD_TIERS = {
   1: { label: 'ノーマル', color: '#e0e0e0', weight: 3 },

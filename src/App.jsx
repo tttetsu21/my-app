@@ -54,7 +54,7 @@ import {
 } from './titles.js'
 import { startBattle, updateBattle, drawBattle, battleKey, battlePointer, PRACTICE2, startPractice2 } from './stage2.js'
 import { SECRETS, CMD_KEYS, keyLabel, commandText, secretFor, matchCommand, loadSecretSkins, unlockSecretSkin } from './secret.js'
-import { REWARDS, REWARD_TIERS, REWARD_PICKS, rollRewards, NO_PERKS, perkSummary, rewardRank, nextRank } from './rewards.js'
+import { REWARDS, REWARD_TIERS, rollRewards, NO_PERKS, perkSummary, rewardRank, nextRank } from './rewards.js'
 
 // ===== ステージ1の設定 =====
 const PHASES = ['スパイラル', 'リング＆狙い撃ち', 'カーブ旋風', '花火', '二重スパイラル']
@@ -1141,7 +1141,7 @@ export default function App() {
     start(diffRef.current, 2, res.items, res.equips, res.perks)
   }
 
-  // ステージ1クリア報酬を選ぶ（REWARD_PICKS 個まで）
+  // ステージ1クリア報酬を選ぶ（rewardPicks 個まで）
   const pickReward = (i) => {
     const res = resultRef.current
     if (!res?.rewardChoices || res.reward) return
@@ -1155,7 +1155,7 @@ export default function App() {
     const picked = [...res.picked, key]
     // 選んだ数が上限か、残りがもう受け取れないなら選び終わり
     const left = res.rewardChoices.filter((k) => !picked.includes(k) && REWARDS[k].can(s))
-    const done = picked.length >= REWARD_PICKS || left.length === 0
+    const done = picked.length >= res.rewardPicks || left.length === 0
     const rewardMsg = res.rewardMsg ? `${res.rewardMsg}\n${msg}` : msg
     const next = { ...res, ...s, picked, reward: done, rewardMsg, newTitles: [...res.newTitles, ...earned] }
     resultRef.current = next
@@ -1252,6 +1252,7 @@ export default function App() {
             res.rewardChoices = rollRewards(res, res.rewardRank)
             res.reward = false // 選び終わったら true
             res.picked = []
+            res.rewardPicks = g.skin?.fx1?.rewardPicks ?? 1 // まつおこうさぎ：2つ選べる
           }
           resultRef.current = res
           screenRef.current = end
@@ -1735,8 +1736,8 @@ export default function App() {
             {stage1Clear && result.rewardChoices?.length > 0 && (
               <div className="rewards">
                 <strong>
-                  🎁 クリア報酬を {REWARD_PICKS}つ 選ぼう
-                  {!result.reward && `（あと ${REWARD_PICKS - result.picked.length}つ）`}
+                  🎁 クリア報酬を {result.rewardPicks}つ 選ぼう
+                  {!result.reward && result.rewardPicks > 1 && `（あと ${result.rewardPicks - result.picked.length}つ）`}
                 </strong>
                 <p className="reward-rank">
                   報酬ランク{' '}
