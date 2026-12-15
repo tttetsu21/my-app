@@ -239,6 +239,8 @@ function saveTitles(set) {
 export function skinUnlocked(skinKey, titles) {
   if (skinKey === 'default') return true
   if (SKINS[skinKey]?.secret) return loadSecretSkins().has(skinKey) // 隠しキャラクターはコマンドで解放
+  const u = SKINS[skinKey]?.unlockUses
+  if (u) return (loadSkinUses()[u.skin] ?? 0) >= u.count // 使用回数で解放するキャラクター
   const t = TITLES.find((x) => x.skin === skinKey)
   return !!t && titles.has(t.key)
 }

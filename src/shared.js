@@ -9,6 +9,7 @@ import usagiPurpleUrl from './assets/secret/usagi_purple.png'
 import usagiMachoUrl from './assets/secret/usagi_macho.png'
 import usagiDiamondUrl from './assets/secret/usagi_diamond.png'
 import usagiRainbowUrl from './assets/secret/usagi_rainbow.png'
+import usagiMatsuoUrl from './assets/secret/usagi_matsuo.png'
 import springUrl from './assets/secret/season_spring.png'
 import summerUrl from './assets/secret/season_summer.png'
 import autumnUrl from './assets/secret/season_autumn.png'
@@ -44,6 +45,7 @@ const SECRET_IMGS = {
   usagiMacho: loadImg(usagiMachoUrl),
   usagiDiamond: loadImg(usagiDiamondUrl),
   usagiRainbow: loadImg(usagiRainbowUrl),
+  usagiMatsuo: loadImg(usagiMatsuoUrl),
   spring: loadImg(springUrl),
   summer: loadImg(summerUrl),
   autumn: loadImg(autumnUrl),
@@ -325,6 +327,8 @@ export const SKINS = {
   summer: { key: 'summer', name: '夏', tier: 3, img: 'summer', size: 36, shape: 'delta', color: '#ffd84d', color2: '#3dc8ff', glow: true, trail: true, fx1: { stackEquip: true }, fx1Text: '同じ装備を 重ねて持てる（×n）', fx: { hpAtk: 0.2 }, fxText: '今のHPの20%分 こうげきアップ' },
   autumn: { key: 'autumn', name: '秋', tier: 3, img: 'autumn', size: 34, shape: 'wing', color: '#ff8a3d', color2: '#ffd56b', glow: true, trail: true, fx1: { autumn: 15 }, fx1Text: 'アイテムのドロップ率2倍＋15秒ごとにアイテム', fx: { itemAgain: true }, fxText: 'アイテムを使っても もう1回動ける' },
   winter: { key: 'winter', name: '冬', tier: 3, img: 'winter', size: 38, shape: 'gem', color: '#d8f6ff', color2: '#7fb8ff', glow: true, trail: true, fx1: { winter: 0.5 }, fx1Text: '被弾すると 50%で 武器か防具の レア度+1', fx: { freeze: 0.25 }, fxText: '攻撃時 25%で 敵を凍結（相手のターンをとばす）' },
+  // 使用回数で解放するキャラクター（unlockUses：skin のキャラをこの回数使うと解放。titles.js の skinUnlocked を参照）
+  usagiMatsuo: { key: 'usagiMatsuo', name: 'まつおこうさぎ', tier: 3, img: 'usagiMatsuo', size: 36, color: '#ffd6f0', unlockUses: { skin: 'usagiPink', count: 100 } },
   usagiMacho: { key: 'usagiMacho', name: 'むきおかうさぎ', tier: 4, secret: true, img: 'usagiMacho', size: 44, color: '#ffc8ec', color2: '#ffffff', glow: true, trail: true, fx: { atk: 20, damageCut: 0.5 }, fxText: 'こうげき+20・被ダメージ50%カット', fx1: { dodgeLife: 15, damageCut: 0.5 }, fx1Text: '被弾せずに 15秒 よけ続けるたび 残機+1・被弾しても 残機は半分だけ減る' },
 }
 

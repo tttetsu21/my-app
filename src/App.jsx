@@ -1114,7 +1114,13 @@ export default function App() {
     g.perks = { ...perks }
     g.bombs = g.skin?.fx1?.bomb ?? 0 // まつおか毒うさぎ：ボム
     if (st === 2) startBattle(g)
-    if (g.skin) setSkinUses(addSkinUse(g.skin.key)) // 使ったキャラの使用回数（練習モードは数えない）
+    if (g.skin) {
+      // 使ったキャラの使用回数（練習モードは数えない）
+      const uses = addSkinUse(g.skin.key)
+      setSkinUses(uses)
+      // ちょうど回数に届いて解放されたキャラクター（結果画面で知らせる）
+      g.usesUnlock = Object.values(SKINS).filter((s) => s.unlockUses?.skin === g.skin.key && uses[g.skin.key] === s.unlockUses.count).map((s) => s.key)
+    }
     gameRef.current = g
     keysRef.current.clear()
     screenRef.current = 'playing'
@@ -1233,6 +1239,7 @@ export default function App() {
             loop: g.loop,
             quit: !!g.quitReq,
             skin: g.skin, // 遊んだときの着せ替え（報酬のあとの称号判定用）
+            usesUnlock: g.usesUnlock ?? [], // 使用回数で解放されたキャラクター
           }
           // ステージ1クリア：報酬の三択（スコアが高いほど良い報酬が出やすい）
           if (g.stage === 1 && end === 'clear') {
@@ -1568,7 +1575,10 @@ export default function App() {
                 if (skin.unreleased && !unlocked) return null
                 const title = TITLES.find((t) => t.skin === skin.key)
                 const secret = SECRETS.find((s) => s.skin === skin.key)
-                const how = title
+                const uu = skin.unlockUses
+                const how = uu
+                  ? `${SKINS[uu.skin].name}を ${uu.count}回 使うと解放（いま ${skinUses[uu.skin] ?? 0}回）`
+                  : title
                   ? `称号「${title.name}」で解放`
                   : secret
                     ? `ステージ${secret.stage}を ${DIFFICULTIES[secret.diff].label} でクリアすると出る隠しコマンドで解放`
@@ -1584,7 +1594,7 @@ export default function App() {
                     <span className="skin-name" style={{ color: TIER_COLORS[skin.tier] ?? '#ffffff' }}>
                       {unlocked ? skin.name : '？？？'}
                     </span>
-                    <span className="skin-stars">{skin.secret ? '隠し' : skin.tier ? '★'.repeat(skin.tier) : 'はじめから'}</span>
+                    <span className="skin-stars">{skin.secret || skin.unlockUses ? '隠し' : skin.tier ? '★'.repeat(skin.tier) : 'はじめから'}</span>
                     <span className="skin-rate">スコア×{SKIN_SCORE[skin.tier ?? 0]}</span>
                     {unlocked && <span className="skin-uses">使用 {skinUses[skin.key] ?? 0}回</span>}
                     {unlocked && skin.fx1Text && <span className="skin-fx">ST1：{skin.fx1Text}</span>}
@@ -1657,6 +1667,20 @@ export default function App() {
               <p className="perfect-badge">
                 👑 ノーダメージクリア！{result.newPerfect && <span className="new"> NEW</span>}
               </p>
+            )}
+
+            {result.usesUnlock?.length > 0 && (
+              <div className="new-titles">
+                {result.usesUnlock.map((k) => (
+                  <p key={k}>
+                    🐰 {SKINS[SKINS[k].unlockUses.skin].name}を {SKINS[k].unlockUses.count}回 使った！
+                    <span className="unlock"> → 隠しキャラクター「{SKINS[k].name}」解放！</span>
+                  </p>
+                ))}
+                <button className="secondary" onClick={openCollection}>
+                  着せ替える
+                </button>
+              </div>
             )}
 
             {result.newTitles.length > 0 && (
